@@ -1,0 +1,31 @@
+# Ambiente Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Credenciais e autenticacao
+.env
+.env.*
+credentials*.json
+*token*.json
+*cookie*.json
+storage_state.json
+.notebooklm/
+*.pem
+*.key
+
+# Dados privados
+materiais/
+downloads_drive/
+uploads/
+*.pdf
+*.db
+*.sqlite*
+catalogo*.json
+jobs*.json
+experimento-*
+
+# Arquivos temporarios
+*.log
+*.tmp
