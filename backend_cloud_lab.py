@@ -61,8 +61,11 @@ def create_cloud_lab(config=None, storage=None, verifier=verify_google_token, se
     def start(st):
         if isinstance(st,LabStorage):st.verify_role()
         check_catalog(st.catalog()[1])
+    return create_secured_app(config,authenticator,sessions,settings,storage,partial(lab_runner,storage),start,'synthetic-write-lab',{'status':'ok','mode':'synthetic-write-lab','external_calls':False})
+
+def create_secured_app(config,authenticator,sessions,settings,storage,runner,start,mode,health_response,write_guard=None,integration_check=None):
     def authorize(request:Request):return sessions.verify(bearer(request))
-    app=create_app(settings,storage,runner=partial(lab_runner,storage),authorization=authorize,api_docs=False,startup_check=start,health_response={'status':'ok','mode':'synthetic-write-lab','external_calls':False})
+    app=create_app(settings,storage,runner=runner,authorization=authorize,api_docs=False,startup_check=start,health_response=health_response)
     @app.post('/auth/session')
     def login(request:Request):
         sessions.limit_login()
@@ -70,10 +73,10 @@ def create_cloud_lab(config=None, storage=None, verifier=verify_google_token, se
         except InvalidIdentity:raise HTTPException(401,'Identificação Google inválida.') from None
         except ForbiddenIdentity:raise HTTPException(403,'Conta não autorizada.') from None
         except IdentityUnavailable:raise HTTPException(503,'Google temporariamente indisponível.') from None
-        return {'authenticated':True,'email':identity.email,'session_token':sessions.issue(identity),'expires_in':sessions.ttl,'mode':'synthetic-write-lab'}
+        return {'authenticated':True,'email':identity.email,'session_token':sessions.issue(identity),'expires_in':sessions.ttl,'mode':mode}
     @app.get('/auth/me')
     def me(request:Request):
-        identity=authorize(request);return {'authenticated':True,'email':identity.email,'mode':'synthetic-write-lab'}
+        identity=authorize(request);return {'authenticated':True,'email':identity.email,'mode':mode}
     @app.post('/auth/logout')
     def logout(request:Request):
         sessions.revoke(bearer(request));return {'status':'signed_out'}
@@ -86,6 +89,7 @@ def create_cloud_lab(config=None, storage=None, verifier=verify_google_token, se
             if path not in ('/health','/auth/session','/auth/logout'):
                 sessions.verify(bearer(request),write=method=='POST')
                 if method=='POST' and not request.headers.get('idempotency-key','').strip():raise HTTPException(422,'Idempotency-Key obrigatória.')
+                if method=='POST' and write_guard is not None and not write_guard():raise HTTPException(503,'Integrações Google precisam ser conectadas ou renovadas.')
             if method=='POST':
                 raw=request.headers.get('content-length')
                 if raw is None or not raw.isdigit() or int(raw)>12*1024*1024:raise HTTPException(413,'Envio acima do limite ou tamanho não informado.')
@@ -93,5 +97,10 @@ def create_cloud_lab(config=None, storage=None, verifier=verify_google_token, se
         except HTTPException as exc:response=JSONResponse({'detail':exc.detail},status_code=exc.status_code)
         response.headers['Cache-Control']='private, no-store';response.headers['X-Content-Type-Options']='nosniff'
         return response
+    if integration_check is not None:
+        @app.get('/integracoes')
+        def integrations(request:Request):
+            authorize(request)
+            return integration_check()
     app.add_middleware(CORSMiddleware,allow_origins=[config.frontend_origin],allow_methods=['GET','HEAD','POST'],allow_headers=['Authorization','Content-Type','Idempotency-Key'],allow_credentials=False,max_age=120)
     return app
