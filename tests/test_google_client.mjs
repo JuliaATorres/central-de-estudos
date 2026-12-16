@@ -52,3 +52,25 @@ test('refuses insecure origin and cancelled login', async () => {
   await assert.rejects(pending, /Login não confirmado/);
   assert.equal(session.signedIn, false);
 });
+
+// Navegadores podem exigir que fetch nativo seja chamado com o receptor global.
+test('native fetch keeps the global receiver and network failures have safe diagnostics', async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async function () {
+      assert.equal(this, globalThis);
+      return response(200, {authenticated: true});
+    };
+    const session = new GooglePreviewSession(origin);
+    await session.signIn(credential);
+    assert.equal(session.signedIn, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  const failed = new GooglePreviewSession(origin, async () => {
+    throw new Error('private detail must not be displayed');
+  });
+  await assert.rejects(failed.signIn(credential), err => err.code === 'NETWORK'
+      && !err.message.includes('private detail'));
+  assert.equal(failed.signedIn, false);
+});
