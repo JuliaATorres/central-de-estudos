@@ -2,7 +2,7 @@
 
 Executar via uvicorn backend_preview_google:create_google_preview --factory.
 Não importa cookies do Google, não abre o motor de jobs e não aceita token
-administrativo. A API original backend_preview_render permanece intacta.
+administrativo. A seleção do modo é explícita em backend_preview_render.
 """
 import os
 from contextlib import asynccontextmanager
@@ -17,7 +17,7 @@ from auth_google import (ForbiddenIdentity, GoogleAuthConfig, GoogleAuthenticato
                          IdentityUnavailable, InvalidIdentity, verify_google_token)
 from backend_estudos_v01 import catalog_projection
 from backend_estudos_v02 import content_file
-from backend_preview_render import PreviewStorage, require_synthetic
+from preview_storage import PreviewStorage, require_synthetic
 from importar_neon import validate_destination
 
 
