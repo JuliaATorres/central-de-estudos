@@ -2,12 +2,14 @@ import {ApiError,CLIENT_ID} from './api.ts'
 import {isCatalog,type Material} from './catalog.ts'
 // The published preview stays read-only unless a separate lab build is explicitly selected.
 export const labUrl=import.meta.env?.VITE_CLOUD_LAB_URL as string|undefined
+export const realMode=import.meta.env?.VITE_CENTRAL_REAL_MODE==='1'
+export type IntegrationStatus={drive:string;notebooklm:string;ready:boolean}
 export type Job={id:string;status:'queued'|'running'|'completed'|'interrupted'|'failed';result?:Record<string,unknown>;error?:{code?:string}}
 export class LabSession {
- #token:string|null=null;#epoch=0;#fetch:typeof fetch;readonly base:string
- constructor(base:string,fetcher=globalThis.fetch.bind(globalThis)){
+ #token:string|null=null;#epoch=0;#fetch:typeof fetch;readonly base:string;readonly mode:'synthetic-write-lab'|'real-study-cloud'
+ constructor(base:string,fetcher=globalThis.fetch.bind(globalThis),mode:'synthetic-write-lab'|'real-study-cloud'='synthetic-write-lab'){
    const url=new URL(base);if(url.protocol!=='https:'||url.origin!==base||!url.hostname.endsWith('.onrender.com'))throw new Error('Origem de laboratório inválida.')
-   this.base=base;this.#fetch=fetcher
+   this.base=base;this.#fetch=fetcher;this.mode=mode
  }
  get signedIn(){return this.#token!==null}
  async #request(path:string,token:string,opts:RequestInit={}){
@@ -20,7 +22,7 @@ export class LabSession {
    this.logout();const n=this.#epoch
    if(!/^[-\w]+\.[-\w]+\.[-\w]+$/.test(credential)||credential.length>8192)throw new ApiError('Identificação inválida',401)
    const r=await this.#request('/auth/session',credential,{method:'POST',body:''});const v=await r.json()
-   if(n!==this.#epoch||v.authenticated!==true||v.mode!=='synthetic-write-lab'||typeof v.email!=='string'||typeof v.session_token!=='string')throw new ApiError('Identificação inválida',401)
+   if(n!==this.#epoch||v.authenticated!==true||v.mode!==this.mode||typeof v.email!=='string'||typeof v.session_token!=='string')throw new ApiError('Identificação inválida',401)
    this.#token=v.session_token;return {authenticated:true,email:v.email,subject:''} as const
  }
  logout(){const token=this.#token;this.#epoch++;this.#token=null;if(token)void this.#request('/auth/logout',token,{method:'POST',body:''}).catch(()=>{})}
@@ -30,6 +32,7 @@ export class LabSession {
    catch(e){if(n===this.#epoch&&e instanceof ApiError&&(e.status===401||e.status===403))this.logout();throw e}
  }
  async catalog(signal?:AbortSignal){const v=await this.#protected('/catalogo',{signal});if(!isCatalog(v))throw new ApiError('Catálogo inválido');return v}
+ async integrationStatus(){return this.#protected('/integracoes') as Promise<IntegrationStatus>}
  async inactiveCatalog(){const v=await this.#protected('/catalogo?incluir_inativos=true');if(!isCatalog(v))throw new ApiError('Catálogo inválido');return v}
  async content(m:Material,signal?:AbortSignal){const parts=[m.collection.id,m.notebook.id,m.generation.id,m.kind];if(parts.some(x=>!/^[-\w]+$/.test(x)))throw new Error('Material inválido');return this.#protected('/conteudo/'+parts.join('/'),{signal})}
  async submit(path:string,body:Record<string,unknown>|FormData,key:string){const headers:Record<string,string>={'Idempotency-Key':key};if(!(body instanceof FormData))headers['Content-Type']='application/json';const result=await this.#protected(path,{method:'POST',headers,body:body instanceof FormData?body:JSON.stringify(body)});if(typeof result?.id!=='string')throw new ApiError('Operação não confirmada');return result as Job}
