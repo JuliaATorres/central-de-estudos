@@ -52,6 +52,7 @@ class Base(DeclarativeBase):
         dict[str, Any]: JSON().with_variant(SQLiteJSON(), "sqlite"),
         list[Any]: JSON().with_variant(SQLiteJSON(), "sqlite"),
         UUID: PG_UUID(as_uuid=True).with_variant(String(36), "sqlite"),
+        uuid.UUID: PG_UUID(as_uuid=True).with_variant(String(36), "sqlite"),
     }
 
 
@@ -138,7 +139,9 @@ class CollectionModel(Base):
         back_populates="collection", cascade="all, delete-orphan"
     )
     admin_operations: Mapped[list["AdminOperationModel"]] = relationship(
-        back_populates="collection", cascade="all, delete-orphan"
+        back_populates="collection",
+        cascade="all, delete-orphan",
+        foreign_keys="AdminOperationModel.collection_id"
     )
 
     __table_args__ = (
@@ -314,9 +317,16 @@ class AdminOperationModel(Base):
     updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
-    collection: Mapped["CollectionModel"] = relationship(back_populates="admin_operations")
-    notebook: Mapped[Optional["NotebookModel"]] = relationship()
-    destination_collection: Mapped[Optional["CollectionModel"]] = relationship()
+    collection: Mapped["CollectionModel"] = relationship(
+        back_populates="admin_operations",
+        foreign_keys="AdminOperationModel.collection_id"
+    )
+    notebook: Mapped[Optional["NotebookModel"]] = relationship(
+        foreign_keys="AdminOperationModel.notebook_id"
+    )
+    destination_collection: Mapped[Optional["CollectionModel"]] = relationship(
+        foreign_keys="AdminOperationModel.destination_collection_id"
+    )
 
     __table_args__ = (
         Index("ix_admin_ops_collection_id", "collection_id"),

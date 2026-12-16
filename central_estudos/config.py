@@ -116,6 +116,8 @@ class Settings(BaseSettings):
 
     # Frontend (for production)
     frontend_url: str = "http://localhost:5173"
+    # Base path for frontend (for GitHub Pages deployment)
+    frontend_base_path: str = "/"
 
     @model_validator(mode='after')
     def validate_and_create_dirs(self) -> 'Settings':
@@ -124,9 +126,10 @@ class Settings(BaseSettings):
         self.materials_dir.mkdir(parents=True, exist_ok=True)
         self.drive_token_dir.mkdir(parents=True, exist_ok=True)
 
-        if len(self.api_token) < 32 and self.environment == "production":
+        # Allow short tokens in testing environment
+        if len(self.api_token) < 32 and self.environment != "testing":
             raise ValueError(
-                "CENTRAL_API_TOKEN must be at least 32 characters in production"
+                "CENTRAL_API_TOKEN must be at least 32 characters"
             )
         return self
 

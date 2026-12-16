@@ -9,7 +9,7 @@ interface AppState {
   isAuthenticated: boolean;
   setToken: (token: string) => void;
   logout: () => void;
-  checkAuth: () => boolean;
+  checkAuth: () => Promise<boolean>;
 
   // Catalog
   catalog: CatalogProjection | null;
@@ -54,11 +54,21 @@ export const useStore = create<AppState>()(
         api.clearToken();
         set({ token: null, isAuthenticated: false, catalog: null });
       },
-      checkAuth: () => {
+      checkAuth: async () => {
         const token = api.getToken();
-        const isAuth = !!token;
-        set({ isAuthenticated: isAuth });
-        return isAuth;
+        if (!token) {
+          set({ isAuthenticated: false });
+          return false;
+        }
+        try {
+          await api.validateToken();
+          set({ isAuthenticated: true });
+          return true;
+        } catch {
+          api.clearToken();
+          set({ isAuthenticated: false, token: null, catalog: null });
+          return false;
+        }
       },
 
       // Catalog

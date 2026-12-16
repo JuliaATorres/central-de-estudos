@@ -12,7 +12,18 @@ import type {
   GenerationRequest,
 } from '../types';
 
-const API_BASE = '/api';
+// Support both relative path (for proxy in dev) and absolute URL (for production/GitHub Pages)
+const getApiBase = () => {
+  // Check if we're in a browser environment
+  if (typeof window !== 'undefined') {
+    // Check for explicit API URL in localStorage or env
+    const stored = localStorage.getItem('central_api_base');
+    if (stored) return stored;
+    // Default to relative path for proxy in development
+    return '/api';
+  }
+  return '/api';
+};
 
 class ApiClient {
   private client: AxiosInstance;
@@ -20,7 +31,7 @@ class ApiClient {
 
   constructor() {
     this.client = axios.create({
-      baseURL: API_BASE,
+      baseURL: getApiBase(),
       timeout: 30000,
       headers: {
         'Content-Type': 'application/json',
@@ -65,6 +76,12 @@ class ApiClient {
 
   isAuthenticated(): boolean {
     return !!this.getToken();
+  }
+
+  // Auth
+  async validateToken(): Promise<{ valid: boolean; message: string }> {
+    const { data } = await this.client.get<{ valid: boolean; message: string }>('/auth/validate');
+    return data;
   }
 
   // Health

@@ -60,6 +60,7 @@ from .engine import (
     delete_confirm_engine,
     sync_catalog_from_db,
     load_or_migrate_catalog,
+    sync_db_to_json,
     clean_title,
     pdf_title,
     full_id,
@@ -302,6 +303,13 @@ class JobQueue:
             if stage:
                 shutil.rmtree(stage, ignore_errors=True)
 
+        # Sync database to JSON for backward compatibility with legacy engine
+        if outcome.get("status") in ("completed", "failed"):
+            try:
+                sync_db_to_json()
+            except Exception as e:
+                print(f"Warning: Failed to sync database to JSON: {e}")
+
         with self.guard:
             job.update(outcome, finished_at=datetime.now(timezone.utc).isoformat())
             self._write_job(job)
@@ -465,6 +473,18 @@ def health():
         "engine": "0.5C",
         "remote_health": "not_checked",
     }
+
+
+@app.get("/auth/validate", tags=["Autenticação"])
+def validate_token(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(security)]):
+    """Validate the Bearer token - returns 200 if valid, 401 if invalid."""
+    if not credentials or credentials.scheme.lower() != "bearer" or not hmac.compare_digest(
+        credentials.credentials.encode("utf-8"), settings.api_token.encode("utf-8")
+    ):
+        raise HTTPException(
+            401, "Token inválido.", headers={"WWW-Authenticate": "Bearer"}
+        )
+    return {"valid": True, "message": "Token válido"}
 
 
 # --- Catalog ---

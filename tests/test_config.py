@@ -146,12 +146,16 @@ def test_settings_from_env(monkeypatch):
 
 def test_settings_validation():
     """Test settings validation."""
-    # Short token in production should fail (validated in __post_init__)
+    # Short token in production should fail (validated in model_validator)
     with pytest.raises(ValueError, match="CENTRAL_API_TOKEN must be at least 32 characters"):
         Settings(api_token="short", environment="production")
 
-    # Short token in development should work (no validation)
-    settings = Settings(api_token="short", environment="development")
+    # Short token in development should fail (only testing allows short tokens)
+    with pytest.raises(ValueError, match="CENTRAL_API_TOKEN must be at least 32 characters"):
+        Settings(api_token="short", environment="development")
+
+    # Short token in testing should work
+    settings = Settings(api_token="short", environment="testing")
     assert settings.api_token == "short"
 
     # Long token in production should work

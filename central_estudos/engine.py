@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any, Optional
 from uuid import UUID, uuid4
 
+from sqlalchemy import select
+
 from .client import (
     api,
     ensure_collection,
@@ -256,6 +258,164 @@ def load_or_migrate_catalog() -> dict:
             else:
                 print("Nenhum catálogo encontrado. Iniciando vazio.")
     return sync_catalog_from_db()
+
+
+def sync_db_to_json() -> None:
+    """Sync database state to legacy JSON catalog file for backward compatibility."""
+    data = sync_catalog_from_db()
+    # Convert to JSON-serializable format
+    json_data = {
+        "schema_version": data["schema_version"],
+        "collections": [],
+        "operation_pending": data["operation_pending"],
+    }
+    for c in data["collections"]:
+        c_dict = {
+            "id": str(c.id),
+            "name": c.name,
+            "archived": c.archived,
+            "deleted": c.deleted,
+            "drive_folder_id": c.drive_folder_id,
+            "notebooks": [],
+        }
+        for n in c.notebooks:
+            n_dict = {
+                "id": str(n.id),
+                "title": n.title,
+                "archived": n.archived,
+                "deleted": n.deleted,
+                "drive_folder_id": n.drive_folder_id,
+                "sources": [],
+                "generations": [],
+                "documents": {},
+                "artifact_titles": n.artifact_titles,
+                "artifact_states": n.artifact_states,
+                "pending_uploads": n.pending_uploads,
+            }
+            for s in n.sources:
+                n_dict["sources"].append({
+                    "id": s.id,
+                    "title": s.title,
+                    "status": s.status.value if hasattr(s.status, 'value') else s.status,
+                    "available": s.available,
+                    "sha256": s.sha256,
+                    "deleted": s.deleted,
+                    "archived": s.archived,
+                    "original_filename": s.original_filename,
+                    "drive_file_id": s.drive_file_id,
+                    "drive_folder_id": s.drive_folder_id,
+                    "drive_web_view_link": s.drive_web_view_link,
+                })
+            for g in n.generations:
+                outputs = {}
+                for kind, out in g.outputs.items():
+                    kind_str = kind.value if hasattr(kind, 'value') else kind
+                    outputs[kind_str] = {
+                        "file": out.file,
+                        "artifact_id": out.artifact_id,
+                        "display_title": out.display_title,
+                        "questions": out.questions,
+                        "cards": out.cards,
+                        "words": out.words,
+                    }
+                n_dict["generations"].append({
+                    "id": str(g.id),
+                    "collection_id": str(g.collection_id),
+                    "collection_name": g.collection_name,
+                    "notebook_id": str(g.notebook_id),
+                    "notebook_title": g.notebook_title,
+                    "source_ids": g.source_ids,
+                    "requested": [k.value if hasattr(k, 'value') else k for k in g.requested],
+                    "language": g.language,
+                    "status": g.status,
+                    "scientific_validation": g.scientific_validation,
+                    "outputs": outputs,
+                    "tasks": g.tasks,
+                    "manifest": g.manifest,
+                    "created_at": g.created_at.isoformat() if hasattr(g.created_at, 'isoformat') else str(g.created_at),
+                })
+            for sha, d in n.documents.items():
+                n_dict["documents"][sha] = {
+                    "sha256": d.sha256,
+                    "filename": d.filename,
+                    "bytes": d.bytes,
+                    "status": d.status.value if hasattr(d.status, 'value') else d.status,
+                    "original_filename": d.original_filename,
+                    "drive": d.drive,
+                    "notebooklm_source_id": d.notebooklm_source_id,
+                    "drive_upload_pending": d.drive_upload_pending,
+                    "verified_at": d.verified_at.isoformat() if d.verified_at and hasattr(d.verified_at, 'isoformat') else (str(d.verified_at) if d.verified_at else None),
+                    "verified_by": d.verified_by,
+                }
+            c_dict["notebooks"].append(n_dict)
+        json_data["collections"].append(c_dict)
+
+    # Admin operations
+    with session_scope() as session:
+        from .database import AdminOperationModel, AdminOperationStatus
+        from sqlalchemy import select
+        pending = session.execute(
+            select(AdminOperationModel).where(AdminOperationModel.status != AdminOperationStatus.COMPLETE)
+        ).scalar_one_or_none()
+        if pending:
+            json_data["pending_admin_operation"] = {
+                "id": str(pending.id),
+                "kind": pending.kind.value if hasattr(pending.kind, 'value') else pending.kind,
+                "collection_id": str(pending.collection_id),
+                "notebook_id": str(pending.notebook_id) if pending.notebook_id else None,
+                "item_id": pending.item_id,
+                "old_title": pending.old_title,
+                "new_title": pending.new_title,
+                "nlm_status": pending.nlm_status,
+                "drive": pending.drive,
+                "drive_skipped_reason": pending.drive_skipped_reason,
+                "document_sha256": pending.document_sha256,
+                "document_bytes": pending.document_bytes,
+                "status": pending.status.value if hasattr(pending.status, 'value') else pending.status,
+                "destination_collection_id": str(pending.destination_collection_id) if pending.destination_collection_id else None,
+                "origin_name": pending.origin_name,
+                "destination_name": pending.destination_name,
+                "notebook_title": pending.notebook_title,
+                "nlm_destination_status": pending.nlm_destination_status,
+                "nlm_origin_status": pending.nlm_origin_status,
+                "confirmation_token": pending.confirmation_token,
+                "created_at": pending.created_at.isoformat() if hasattr(pending.created_at, 'isoformat') else str(pending.created_at),
+            }
+        history = session.execute(
+            select(AdminOperationModel).where(AdminOperationModel.status == AdminOperationStatus.COMPLETE)
+            .order_by(AdminOperationModel.completed_at.desc())
+        ).scalars().all()
+        json_data["admin_history"] = []
+        for h in history:
+            json_data["admin_history"].append({
+                "id": str(h.id),
+                "kind": h.kind.value if hasattr(h.kind, 'value') else h.kind,
+                "collection_id": str(h.collection_id),
+                "notebook_id": str(h.notebook_id) if h.notebook_id else None,
+                "item_id": h.item_id,
+                "old_title": h.old_title,
+                "new_title": h.new_title,
+                "nlm_status": h.nlm_status,
+                "drive": h.drive,
+                "drive_skipped_reason": h.drive_skipped_reason,
+                "document_sha256": h.document_sha256,
+                "document_bytes": h.document_bytes,
+                "status": h.status.value if hasattr(h.status, 'value') else h.status,
+                "destination_collection_id": str(h.destination_collection_id) if h.destination_collection_id else None,
+                "origin_name": h.origin_name,
+                "destination_name": h.destination_name,
+                "notebook_title": h.notebook_title,
+                "nlm_destination_status": h.nlm_destination_status,
+                "nlm_origin_status": h.nlm_origin_status,
+                "confirmation_token": h.confirmation_token,
+                "created_at": h.created_at.isoformat() if hasattr(h.created_at, 'isoformat') else str(h.created_at),
+                "completed_at": h.completed_at.isoformat() if h.completed_at and hasattr(h.completed_at, 'isoformat') else (str(h.completed_at) if h.completed_at else None),
+            })
+
+    json_path = settings.catalog_path
+    json_path.parent.mkdir(parents=True, exist_ok=True)
+    with json_path.open("w", encoding="utf-8") as f:
+        json.dump(json_data, f, ensure_ascii=False, indent=2)
 
 
 # --- Upload ---

@@ -16,10 +16,19 @@ import toast from 'react-hot-toast';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, checkAuth } = useStore();
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    checkAuth();
+    checkAuth().finally(() => setLoading(false));
   }, [checkAuth]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
@@ -47,7 +56,7 @@ function LoginPage() {
 
     try {
       api.setToken(token);
-      await api.health();
+      await api.validateToken();
       setToken(token);
       toast.success('Login realizado com sucesso!');
     } catch {
