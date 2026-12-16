@@ -20,7 +20,15 @@ async function onCredential(response) {
     await session.signIn(response.credential);
     if (epoch === uiEpoch) status('Conta Google autorizada.');
   } catch (err) {
-    if (epoch === uiEpoch) status('Não foi possível autorizar esta conta.');
+    if (epoch === uiEpoch) {
+      const message = err?.code === 'NETWORK' ? 'Falha de conexão com a API (rede/CORS).'
+        : err?.status === 401 ? 'Identificação Google rejeitada (HTTP 401).'
+        : err?.status === 403 ? 'Conta ou origem não autorizada (HTTP 403).'
+        : err?.status === 503 ? 'Verificação Google ou API indisponível (HTTP 503).'
+        : Number.isInteger(err?.status) ? 'Erro na API (HTTP ' + err.status + ').'
+        : 'Não foi possível validar a credencial Google.';
+      status(message);
+    }
   }
 }
 
