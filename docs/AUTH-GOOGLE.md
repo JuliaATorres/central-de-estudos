@@ -1,4 +1,4 @@
-# Login Google — prévia sintética, ainda não implantada
+# Login Google — prévia sintética
 
 ## Objetivo e fronteiras
 
@@ -6,8 +6,8 @@ Validar login oficial com a conta exclusiva de estudos, sem expor o bearer
 administrativo, chave do Neon, OAuth do Drive ou sessão do NotebookLM ao
 frontend. Implementação isolada da prévia atual: `backend_preview_google.py`
 é somente leitura, usa as mesmas guardas de branch sintética/role de leitura
-e não disponibiliza motor, jobs de escrita nem dados reais. Não mudar o
-serviço atualmente implantado até concluir o teste de suspensão.
+e não disponibiliza motor, jobs de escrita nem dados reais. O teste de
+suspensão do modo token foi concluído; a troca de modo preserva as guardas.
 
 ### Contrato
 
@@ -48,14 +48,17 @@ serviço atualmente implantado até concluir o teste de suspensão.
    Não cadastrar a rota /central-de-estudos como origem. O popup usa
    callback JS; não incluir client secret no frontend. O ID token recebido
    em memória não deve ser salvo em arquivos, logs, repositório ou chat.
-3. Após o teste de suspensão e autorização para redeploy da prévia, testar
-   essa configuração no **mesmo serviço gratuito**, sem novo serviço pago.
-   Alterar branch/comando/variáveis apenas no painel seguro do Render,
-   conservando a role/host sintéticos. Não usar Neon production.
+3. Usar o **mesmo serviço gratuito** e a mesma branch de prévia, sem mudar
+   comandos de build/start. O modo é selecionado explicitamente no ambiente
+   privado do Render. Acrescentar as variáveis abaixo sem substituir as
+   existentes. Não usar Neon production. Para rollback, colocar
+   PREVIEW_AUTH_MODE=token e reimplantar; o token anterior permanece privado.
+   Configuração Google inválida não resulta em fallback de autenticação.
 
 ```text
-Build: pip install -r requirements-render-google-preview.txt
-Start: python -m uvicorn backend_preview_google:create_google_preview --factory --host 0.0.0.0 --port $PORT --workers 1
+Build: pip install -r requirements-render-preview.txt
+Start: python -m uvicorn backend_preview_render:app --host 0.0.0.0 --port $PORT --workers 1
+PREVIEW_AUTH_MODE=google
 PYTHON_VERSION=3.11.9
 DATABASE_URL=conexão da role sintética já provisionada (privada)
 PREVIEW_NEON_HOST=hostname sintético já confirmado
@@ -65,8 +68,7 @@ CENTRAL_FRONTEND_ORIGIN=http://localhost:8000
 GOOGLE_ALLOWED_SUBJECT=opcional na primeira prova; fixar após confirmar a conta
 ```
 
-Para a prova no navegador, configurar **somente** `CLIENT_ID` público em
-`examples/login-google/config.mjs` na cópia local. A origem da API está
+O ID público informado já está configurado em `examples/login-google/config.mjs`. A origem da API está
 explicitamente configurada em HTTPS para a prévia da Central. Servir a pasta
 com `python -m http.server 8000 --bind 127.0.0.1 --directory examples/login-google`
 e abrir http://localhost:8000 . Não publicar ou usar antes de implantar
@@ -74,8 +76,8 @@ o novo modo Google. O exemplo não é a interface final React.
 
 ## Verificações
 
-- `python -m unittest discover -s tests -v` — 41 testes passaram no
-  ambiente local Python 3.12.16, dos quais 9 novos para login/CORS. O storage
+- `python -m unittest discover -s tests -v` — 44 testes passaram no
+  ambiente local Python 3.12.16, dos quais 12 para login/CORS e seleção explícita do modo. O storage
   e verificador Google são simulados; não comprova assinatura real ou
   disponibilidade da dependência em Render/Python 3.11.9.
 - `node --test tests/test_google_client.mjs` — 3 testes passaram, com
