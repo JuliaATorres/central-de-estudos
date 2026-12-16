@@ -8,7 +8,7 @@ from cloud_lab import LAB_MARKER
 from test_backend_neon import MemoryQueueStorage
 
 ORIGIN='https://example.github.io'
-CONFIG=GoogleAuthConfig('123-test.apps.googleusercontent.com','study@example.gmail.com'.replace('example.gmail','gmail'),ORIGIN,'student')
+CONFIG=GoogleAuthConfig('123-test.apps.googleusercontent.com','study@gmail.com',ORIGIN,'student')
 
 def claims(token,_):
     return {'iss':'accounts.google.com','aud':CONFIG.client_id,'exp':int(time.time())+120,'sub':'student' if token=='a.b.c' else 'other','email':CONFIG.allowed_email,'email_verified':True}
@@ -54,6 +54,18 @@ class LabTests(unittest.TestCase):
             self.job(c,h,'/exclusoes/confirmar',{'tipo':'notebook','collection_id':cid,'notebook_id':nid,'codigo_confirmacao':preview['codigo_confirmacao']})
             self.assertEqual(c.get(f'/conteudo/{cid}/{nid}/{gid}/quiz',headers=h).status_code,404)
             self.assertEqual(len(self.store.files),4)
+    def test_rename_move_archive_restore(self):
+        with self.client() as c:
+            h=self.login(c);_,a=self.job(c,h,'/disciplinas',{'name':'Origem'},key='a');_,b=self.job(c,h,'/disciplinas',{'name':'Destino'},key='b');cid=a['id'];dest=b['id']
+            _,n=self.job(c,h,f'/disciplinas/{cid}/notebooks',{'name':'Aula'});nid=n['id']
+            obj={'tipo':'notebook','collection_id':cid,'notebook_id':nid}
+            self.job(c,h,'/renomear',{**obj,'novo_nome':'Revisão'})
+            self.job(c,h,'/mover',{'collection_id':cid,'notebook_id':nid,'destino_collection_id':dest})
+            obj['collection_id']=dest
+            self.job(c,h,'/arquivar',obj)
+            data=c.get('/catalogo',headers=h).json();self.assertFalse(next(x for x in data['collections'] if x['id']==dest)['notebooks'])
+            self.job(c,h,'/restaurar',obj)
+            data=c.get('/catalogo',headers=h).json();self.assertEqual(next(x for x in data['collections'] if x['id']==dest)['notebooks'][0]['title'],'Revisão')
     def test_wrong_catalog_refuses_start(self):
         self.store.state[1].pop('cloud_lab')
         with self.assertRaises(RuntimeError):
