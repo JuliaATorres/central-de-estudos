@@ -17,10 +17,10 @@ Os scripts locais v0.1 e v0.5C permanecem intactos. Nenhuma credencial, PDF, cat
 ## Estado verificado em 15/12/2026
 
 - Projeto Neon da conta de estudos de Júlia: `super-bread-24359068`, banco `neondb`.
-- Produção `br-late-salad-b6jjet6p`: migração 001; não foi feita importação nem aplicada migração 002 nesta etapa.
+- Produção `br-late-salad-b6jjet6p`: migrações 001 e 002 aplicadas e verificadas; a 002 foi autorizada explicitamente após homologação. Índice `jobs_one_active_idx` presente; catálogo, arquivos e jobs ainda vazios. Nenhum dado de estudos foi importado.
 - Branch temporária `br-soft-pine-b6nxig5e`: migrações 001 e 002; dados exclusivamente sintéticos.
 - No Neon de teste, foi verificada a rejeição SQL de uma segunda operação ativa (restrição de unicidade) e a transição queued → running → completed.
-- 25 testes locais em Python 3.12.16 (12 de persistência e 13 de API/backend), com armazenamento e chamadas externas simulados.
+- 28 testes locais em Python 3.12.16 (12 de persistência, 13 de API/backend e 3 de validação do destino de importação), com armazenamento e chamadas externas simulados.
 - Homologação real concluída no Windows com Python 3.11.9, psycopg 3.3.10 e PostgreSQL 18.7, exclusivamente na branch de teste. Conexão, idempotência, exclusão mútua, checkpoint, integridade SHA-256 e rejeição de revisão antiga aprovados. Job sintético confirmado no Neon como completed, revisão 3, 3 arquivos sintéticos e 0 jobs ativos. Não implica homologação de chamadas reais ao NotebookLM/Drive pela API v0.2.
 - A produção, o NotebookLM e o Drive não sofreram mutações por este teste.
 
@@ -58,12 +58,20 @@ Encerre o FastAPI e o motor antes da inspeção. Preserve um backup integral do 
 & $py .\importar_neon.py --materiais "C:\Users\paulo\central-estudos\materiais" --jobs "$env:LOCALAPPDATA\CentralDeEstudos\api-local\jobs" --servidor-parado
 ```
 
-Dry-run verifica referências e conta registros. Ausências ou jobs ativos bloqueiam importação; arquivos órfãos não referenciados não são importados. Guarde backup completo. **Não use `--apply` ainda.** A importação explícita será feita somente após homologação, preparação da migração 002 em produção, validação da credencial e autorização. Aceita banco vazio e é atômica; em resposta ambígua, verificar estado antes de repetir.
+Dry-run verifica referências e conta registros. Ausências ou jobs ativos bloqueiam importação; arquivos órfãos não referenciados não são importados. Guarde backup completo. O dry-run real foi aprovado. Faça uma cópia independente de `materiais` e `jobs` antes de importar. A importação explícita usa o backup, exige confirmação interativa `IMPORTAR`, hostname direto esperado (sem credencial), URL de conexão oculta, TLS e migrações 001/002. Aceita banco vazio e é atômica; em resposta ambígua, verificar estado antes de repetir.
+
+```powershell
+# $backup precisa apontar para a cópia de segurança criada localmente.
+# Substitua HOST_DIRETO_PRODUCAO pelo hostname do endpoint de produção confirmado no Neon, sem usuário/senha.
+& $py .\importar_neon.py --materiais "$backup\materiais" --jobs "$backup\jobs" --servidor-parado --apply --expected-host "HOST_DIRETO_PRODUCAO"
+```
+
+Não envie a URL de conexão pelo chat. Nenhuma senha deve ir ao repositório.
 
 ## Próximos passos
 
 1. **Concluído:** homologar driver real no Python 3.11.9 (branch sintética).
-2. Validar dry-run e backup local, preparar aplicação da migração 002 e a importação real. Configurar credencial de privilégio mínimo/SSL para o backend, sem exposição pública.
+2. Dry-run aprovado e migração 002 de produção confirmada. Fazer/verificar backup local e executar a importação real explicitamente. Configurar credencial de privilégio mínimo/SSL para o backend, sem exposição pública.
 3. Validar operação integrada da API v0.2 com o motor, incluindo restart, falha de sessão, recuperação e acesso ao PDF/material. O teste local simulado não substitui essa etapa.
 4. Escolher hospedagem Python, estratégia de renovação de sessões NotebookLM/Drive e autenticação remota segura. Não publicar o backend atual na internet: o bearer token é uma proteção local de desenvolvimento; a gestão de acesso remoto ainda é pendente. A hospedagem gratuita não está homologada.
 5. Conectar frontend no GitHub Pages, visualizador de PDFs, geração seletiva, gerenciamento, chat e evolução dos simulados.
