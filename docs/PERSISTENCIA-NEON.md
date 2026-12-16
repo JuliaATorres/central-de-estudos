@@ -1,48 +1,68 @@
-# Central de Estudos — etapa de persistência (pré-integração)
+# Central de Estudos — persistência Neon e FastAPI v0.2
 
-## O que contém
+## Entrega da branch `feat/persistencia-neon`
 
-- `persistencia_neon.py`: adaptador PostgreSQL para catálogo schema 3, arquivos gerados e jobs, mais ponte de checkpoints compatível com os hooks do motor v0.5C. Os PDFs permanecem no Google Drive. Não inclui credenciais.
-- `importar_neon.py`: preparação de importação integral sem sobrescrever banco inicializado. O padrão é inspeção local, sem conexão nem modificações.
-- `migrations/001_persistencia.sql`: definição do esquema 001 já observado na produção. **Não executar novamente** em um banco que já tem essa migração.
-- `requirements-neon.txt`: dependência adicional para a integração (versão exata a fixar após homologação com Python 3.11.9).
-- `tests/test_persistencia_neon.py`: testes unitários de validação e do contrato de checkpoint, usando armazenamento simulado. Não são teste do driver psycopg.
+- `persistencia_neon.py`: adaptador PostgreSQL para catálogo schema 3, arquivos gerados e jobs. Checkpoints atômicos com revisão e integridade SHA-256; histórico preservado.
+- `importar_neon.py`: importação integral, inicialmente em modo de inspeção. Não sobrescreve banco inicializado.
+- `fila_neon.py`: fila durável, uma operação ativa global, claim exclusivo, chaves de idempotência opcionais, controle de revisão e propriedade do job. Operações interrompidas exigem reconciliação.
+- `motor_estudos_neon.py`: ponte entre o motor v0.5C e os checkpoints Neon, em subprocesso isolado por job.
+- `backend_estudos_v02.py`: API FastAPI integrada à fila, catálogo e materiais Neon, preservando os contratos HTTP principais da versão anterior. PDFs permanecem no Google Drive, upload não gera conteúdo automaticamente.
+- `recuperar_job_neon.py`: recuperação administrativa de job abandonado. Só executar depois de parar **todos** os servidores e confirmar que nenhum subprocesso do job está vivo. Não reenvia operações remotas; exige reconciliação e reconhecimento antes de novas escritas.
+- `testar_neon.py`: teste real do driver Python e do armazenamento em branch sintética, sem NotebookLM e Drive.
+- `migrations/001_persistencia.sql`, `002_job_exclusivo.sql`: esquema inicial e índice exclusivo de operação ativa.
+- `requirements-neon.txt`: dependência adicional psycopg 3. Fixar versão exata após homologação no Python 3.11.9.
 
-## Estado verificado
+Os scripts locais v0.1 e v0.5C permanecem intactos. Nenhuma credencial, PDF, catálogo real ou material gerado é publicado neste repositório.
 
-No projeto Neon da conta de estudos da Júlia, a branch `production` possui o schema `central_estudos`, com quatro tabelas: `catalog_state`, `generated_files`, `jobs`, `schema_migrations`. A migração 001 está registrada. Os dados sintéticos foram gravados somente na branch temporária `br-soft-pine-b6nxig5e`. O banco de produção estava vazio no início da sessão, sem importação realizada pelo assistente.
+## Estado verificado em 15/12/2026
 
-Um checkpoint guarda o catálogo integral (incluindo journal e histórico) e os novos arquivos ou manifestos alterados na mesma transação, com comparação de revisão. Arquivos de geração são preservados mesmo depois de mover o notebook. A leitura de um material verifica seu SHA-256. Não há fallback para disco quando um checkpoint falha. A sincronização do motor com a API ainda precisa ser implementada e homologada.
+- Projeto Neon da conta de estudos de Júlia: `super-bread-24359068`, banco `neondb`.
+- Produção `br-late-salad-b6jjet6p`: migração 001; não foi feita importação nem aplicada migração 002 nesta etapa.
+- Branch temporária `br-soft-pine-b6nxig5e`: migrações 001 e 002; dados exclusivamente sintéticos.
+- No Neon de teste, foi verificada a rejeição SQL de uma segunda operação ativa (restrição de unicidade) e a transição queued → running → completed.
+- 25 testes locais em Python 3.12.16 (12 de persistência e 13 de API/backend), com armazenamento e chamadas externas simulados. O driver psycopg e a comunicação real Python/Neon em Python 3.11.9 ainda precisam de homologação.
+- A produção, o NotebookLM e o Drive não sofreram mutações por este teste.
 
-## Testes puramente locais
+A fila não promete execução exatamente uma vez em serviços externos: uma falha entre uma chamada remota e o checkpoint exige reconciliação; não reenviar automaticamente, nem usar fallback ao disco. Jobs queued/running encontrados no reinício não são executados ou marcados como abandonados automaticamente. A recuperação manual exige confirmar o encerramento do executor original. O frontend público nunca deve carregar credencial do Neon, Drive, NotebookLM ou token administrativo.
 
-Na raiz do repositório:
+## Homologar o driver no Windows
+
+No Neon, selecione **somente** a branch temporária `br-soft-pine-b6nxig5e` e copie a URL de conexão direta (SSL). Não cole essa URL no chat, GitHub ou linha de comando; o script aceita entrada oculta no terminal. O marcador sintético é conferido antes de qualquer escrita. Não use o banco de produção neste teste. Use o ambiente Python 3.11.9 já instalado:
 
 ```powershell
-python -m unittest discover -s tests -v
+cd C:\Users\paulo\central-estudos-repo
+git fetch origin
+git switch feat/persistencia-neon
+git pull --ff-only
+$py = "C:\Users\paulo\central-estudos\.venv\Scripts\python.exe"
+& $py -m pip install -r .\requirements-neon.txt
+& $py .\testar_neon.py --smoke-test
 ```
 
-O teste acima não acessa a internet ou o Neon. Resultado durante a preparação: 12 testes aprovados em Python 3.12.16. O ambiente do usuário usa Python 3.11.9, que ainda precisa de teste real.
+O script usa `DATABASE_URL` se definida. Para forçar a entrada oculta da URL de teste, remova primeiro essa variável **apenas da sessão atual** com `Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue`. Confirme que a saída apresenta `connection: ok`, `status: ok`, `exclusive_job: true`, `idempotency: true`, `hash_ok: true`, `stale_revision_rejected: true`. Sem `--smoke-test`, apenas a conexão e o esquema são inspecionados. Em falha, confira o job sintético; não repita escritas incertas.
+
+## Rodar testes locais
+
+```powershell
+& $py -m unittest discover -s tests -v
+```
+
+Não acessa internet ou serviços reais.
 
 ## Preparar a migração dos dados atuais (somente leitura)
 
-Encerre o FastAPI e o motor antes de inspecionar, para evitar alterações durante a leitura. Preserve o diretório `materiais` integral e a pasta de jobs; não envie esses dados ao GitHub. O exemplo usa os caminhos do projeto Windows original e supõe que o pacote foi extraído na pasta de código:
+Encerre o FastAPI e o motor antes da inspeção. Preserve um backup integral do diretório `materiais` e dos jobs; não publique os dados no GitHub. Na pasta do repositório:
 
 ```powershell
-cd C:\Users\paulo\central-estudos
-.\.venv\Scripts\python.exe .\importar_neon.py --materiais .\materiais --jobs "$env:LOCALAPPDATA\CentralDeEstudos\api-local\jobs" --servidor-parado
+& $py .\importar_neon.py --materiais "C:\Users\paulo\central-estudos\materiais" --jobs "$env:LOCALAPPDATA\CentralDeEstudos\api-local\jobs" --servidor-parado
 ```
 
-O dry-run apenas valida as referências e informa contagens. Se um manifesto ou arquivo referenciado estiver ausente, ou houver job em execução, a importação é bloqueada. Ele não corrige silenciosamente inconsistências. Arquivos órfãos não referenciados pelo catálogo não são importados; conservar o backup local completo.
+Dry-run verifica referências e conta registros. Ausências ou jobs ativos bloqueiam importação; arquivos órfãos não referenciados não são importados. Guarde backup completo. **Não use `--apply` ainda.** A importação explícita será feita somente após homologação, preparação da migração 002 em produção, validação da credencial e autorização. Aceita banco vazio e é atômica; em resposta ambígua, verificar estado antes de repetir.
 
-**Não usar `--apply` ainda.** Primeiro homologar o driver em uma branch descartável e integrar o FastAPI. A importação explícita, quando autorizada, aceita apenas um banco vazio e é atômica. Uma resposta ambígua após a conexão exige verificar o banco antes de repetir; não usar fallback nem apagar registros.
+## Próximos passos
 
-## Próxima entrega (não concluída neste pacote)
-
-1. Testar psycopg no Python 3.11.9 e em branch de teste, usando uma URL privada em variável de ambiente; não mostrar nem incluir URL de conexão, cookies ou credenciais em código ou GitHub. A API deve usar conexão SSL e credencial de privilégio mínimo.
-2. Integrar `EngineCheckpoint.load/store` explicitamente ao motor e substituir armazenamento em disco da API por `NeonStorage`, inclusive leitura de artefatos. Usar pasta temporária isolada por job e preservar o caminho do PDF staged local. Manter versão local testada intacta.
-3. Implementar exclusão mútua e claim de jobs no banco, estado de interrupção e reconciliação conservadora. Este módulo sozinho não implementa uma fila distribuída. Uma falha entre uma chamada remota e a confirmação do checkpoint continua exigindo reconciliação; não repetir mutações incertas automaticamente.
-4. Validar reinício abrupto, concorrência, idempotência, recuperação de AUTH_ERROR, ausência de credenciais em logs, proteção dos endpoints e leitura de materiais inativos. Configurar autenticação remota em vez de embutir token no frontend público.
-5. Importar catálogo/arquivos/jobs reais com backup e autorização, verificar contagens, publicar API somente quando homologada, e então ligar a interface no GitHub Pages.
-
-O pacote foi preparado para a branch feat/persistencia-neon. Não substituir os scripts v0.5C/v0.1 diretamente. A integração e homologação do driver continuam pendentes.
+1. Homologar driver real no Python 3.11.9 (branch sintética).
+2. Validar dry-run e backup local, preparar aplicação da migração 002 e a importação real. Configurar credencial de privilégio mínimo/SSL para o backend, sem exposição pública.
+3. Validar operação integrada da API v0.2 com o motor, incluindo restart, falha de sessão, recuperação e acesso ao PDF/material. O teste local simulado não substitui essa etapa.
+4. Escolher hospedagem Python, estratégia de renovação de sessões NotebookLM/Drive e autenticação remota segura. Não publicar o backend atual na internet: o bearer token é uma proteção local de desenvolvimento; a gestão de acesso remoto ainda é pendente. A hospedagem gratuita não está homologada.
+5. Conectar frontend no GitHub Pages, visualizador de PDFs, geração seletiva, gerenciamento, chat e evolução dos simulados.
