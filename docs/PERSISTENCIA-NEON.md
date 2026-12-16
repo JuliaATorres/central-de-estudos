@@ -17,7 +17,7 @@ Os scripts locais v0.1 e v0.5C permanecem intactos. Nenhuma credencial, PDF, cat
 ## Estado verificado em 15/12/2026
 
 - Projeto Neon da conta de estudos de Júlia: `super-bread-24359068`, banco `neondb`.
-- Produção `br-late-salad-b6jjet6p`: migrações 001 e 002 aplicadas e verificadas; a 002 foi autorizada explicitamente após homologação. Índice `jobs_one_active_idx` presente; catálogo, arquivos e jobs ainda vazios. Nenhum dado de estudos foi importado.
+- Produção `br-late-salad-b6jjet6p`: migrações 001 e 002 aplicadas e verificadas; a 002 foi autorizada explicitamente após homologação. Índice `jobs_one_active_idx` presente. Importação inicial realizada pelo operador a partir do backup e confirmada por consulta independente: revisão 1, contagens coincidentes com dry-run, todos os hashes SHA-256 dos arquivos corretos, nenhum job ativo.
 - Branch temporária `br-soft-pine-b6nxig5e`: migrações 001 e 002; dados exclusivamente sintéticos.
 - No Neon de teste, foi verificada a rejeição SQL de uma segunda operação ativa (restrição de unicidade) e a transição queued → running → completed.
 - 28 testes locais em Python 3.12.16 (12 de persistência, 13 de API/backend e 3 de validação do destino de importação), com armazenamento e chamadas externas simulados.
@@ -68,10 +68,20 @@ Dry-run verifica referências e conta registros. Ausências ou jobs ativos bloqu
 
 Não envie a URL de conexão pelo chat. Nenhuma senha deve ir ao repositório.
 
+## Homologação HTTP de leitura
+
+`testar_api_neon.py` cria o FastAPI v0.2 em memória via TestClient, abre conexões PostgreSQL explicitamente read-only, bloqueia chamadas externas, gera um token efêmero e verifica catálogo, histórico, materiais ativos/inativos, autenticação, hashes e reinício. Digite a URL direta do endpoint correto na entrada oculta. O script não publica servidor.
+
+```powershell
+& $py .\testar_api_neon.py --expected-host "HOST_DIRETO_PRODUCAO"
+```
+
+Não substitui o teste integrado de mutações NotebookLM e Drive. Os testes locais do script com armazenamento simulado (conteúdo ativo e arquivado) passaram.
+
 ## Próximos passos
 
 1. **Concluído:** homologar driver real no Python 3.11.9 (branch sintética).
-2. Dry-run aprovado e migração 002 de produção confirmada. Fazer/verificar backup local e executar a importação real explicitamente. Configurar credencial de privilégio mínimo/SSL para o backend, sem exposição pública.
-3. Validar operação integrada da API v0.2 com o motor, incluindo restart, falha de sessão, recuperação e acesso ao PDF/material. O teste local simulado não substitui essa etapa.
+2. **Concluído:** dry-run, migração 002 de produção, importação inicial pelo operador e validação do banco. Configurar credencial de privilégio mínimo/SSL para o backend, sem exposição pública.
+3. Homologar leitura real da API v0.2 e validar operação integrada com o motor, incluindo restart, falha de sessão, recuperação e acesso ao PDF/material. O teste local simulado não substitui essa etapa.
 4. Escolher hospedagem Python, estratégia de renovação de sessões NotebookLM/Drive e autenticação remota segura. Não publicar o backend atual na internet: o bearer token é uma proteção local de desenvolvimento; a gestão de acesso remoto ainda é pendente. A hospedagem gratuita não está homologada.
 5. Conectar frontend no GitHub Pages, visualizador de PDFs, geração seletiva, gerenciamento, chat e evolução dos simulados.
