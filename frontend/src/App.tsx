@@ -5,7 +5,9 @@ import {LabSession,labUrl,realMode} from './lab'
 import {Management} from './Management'
 import {loadGoogle,renderGoogle,disableAutoSelect} from './google'
 import {kindLabel,materialsOf,matches,type Catalog,type Collection,type Notebook,type Material,type Kind} from './catalog'
-import {demoCatalog} from './demo'
+import {demoCatalog,demoContent} from './demo'
+import {QuizStudy,CardStudy} from './Study'
+import {parseQuiz,parseCards} from './study'
 
 const demo=import.meta.env.DEV && new URLSearchParams(location.search).get('demo')==='1'
 const nav=[{id:'home',label:'Início',icon:Home},{id:'disciplines',label:'Disciplinas',icon:LibraryBig},{id:'materials',label:'Materiais',icon:FolderOpen}] as const
@@ -40,9 +42,13 @@ function DisciplineCard({c,index,open}:{c:Collection;index:number;open:(c:Collec
 }
 function TextContent({data,kind}:{data:unknown,kind:Kind}){
  if(kind==='report'&&typeof data==='string')return <article className="report-text">{data}</article>
+ const quiz=kind==='quiz'?parseQuiz(data):null
+ const cards=kind==='flashcards'?parseCards(data):null
+ if(quiz)return <QuizStudy questions={quiz}/>
+ if(cards)return <CardStudy cards={cards}/>
  const obj=data && typeof data==='object'?data as Record<string,unknown>:null
- if(kind==='quiz'&&Array.isArray(obj?.questions))return <div className="question-list">{obj.questions.map((q,i)=>{const v=q as {question?:unknown;answerOptions?:unknown};return <article className="question" key={i}><h3>{i+1}. {typeof v?.question==='string'?v.question:'Questão sem texto'}</h3>{Array.isArray(v?.answerOptions)&&<ul>{v.answerOptions.map((o,j)=><li key={j}>{typeof o?.text==='string'?o.text:'Alternativa sem texto'}</li>)}</ul>}</article>})}</div>
- if(kind==='flashcards'&&Array.isArray(obj?.cards))return <div className="question-list">{obj.cards.map((c,i)=>{const v=c as {front?:unknown;back?:unknown};const read=(s:unknown)=>{
+ if(kind==='quiz'&&Array.isArray(obj?.questions))return <div className="question-list"><p className="study-muted">Modo de leitura: o gabarito não está completo ou este formato não é compatível com o simulado interativo.</p>{obj.questions.map((q,i)=>{const v=q as {question?:unknown;answerOptions?:unknown};return <article className="question" key={i}><h3>{i+1}. {typeof v?.question==='string'?v.question:'Questão sem texto'}</h3>{Array.isArray(v?.answerOptions)&&<ul>{v.answerOptions.map((o,j)=><li key={j}>{typeof o?.text==='string'?o.text:'Alternativa sem texto'}</li>)}</ul>}</article>})}</div>
+ if(kind==='flashcards'&&Array.isArray(obj?.cards))return <div className="question-list"><p className="study-muted">Modo de leitura: formato de cartão não compatível com a revisão interativa.</p>{obj.cards.map((c,i)=>{const v=c as {front?:unknown;back?:unknown};const read=(s:unknown)=>{
    if(typeof s==='string')return s
    if(s&&typeof s==='object'&&'flashcardContentBlock' in s&&Array.isArray(s.flashcardContentBlock)) return s.flashcardContentBlock.map(b=>typeof b?.content==='string'?b.content:'').filter(Boolean).join(' ')
    return JSON.stringify(s,null,2)||''
@@ -70,7 +76,7 @@ export function App(){
  const openMaterial=async(m:Material)=>{
    request.current?.abort();const ctrl=new AbortController();request.current=ctrl;const n=epoch.current
    setMaterial(m);setContent(null);setReaderError('');setReading(true)
-   try{if(demo){setContent('Material ilustrativo da demonstração local.');return}
+   try{if(demo){setContent(demoContent[m.kind]);return}
      const result=await session.content(m,ctrl.signal);if(!ctrl.signal.aborted&&n===epoch.current)setContent(result)}
    catch(e){if(!ctrl.signal.aborted&&n===epoch.current){if(!session.signedIn){clear();setError(errorMessage(e))}else setReaderError(errorMessage(e))}}
    finally{if(!ctrl.signal.aborted&&n===epoch.current)setReading(false)}
@@ -96,5 +102,6 @@ export function App(){
 function Reader({material,content,reading,error,close,retry}:{material:Material;content:unknown;reading:boolean;error:string;close:()=>void;retry:()=>void}){
  const dlg=useRef<HTMLDialogElement>(null)
  useEffect(()=>{const d=dlg.current;d?.showModal();return()=>{d?.close()}},[])
- return <dialog ref={dlg} className="reader" onCancel={e=>{e.preventDefault();close()}}><header><div><small>{material.notebook.title}</small><h2>{kindLabel[material.kind]}</h2></div><button className="icon-btn" aria-label="Fechar material" onClick={close}><X size={24}/></button></header><div className="reader-content"><p className="notice">{realMode?'Validação científica pendente. Confira o conteúdo nas fontes.':labSession?'Material fictício de homologação.':'Leitura de homologação. Validação científica pendente.'}</p>{reading?<p role="status">Abrindo material…</p>:error?<div role="alert">{error} <button className="secondary-btn" onClick={retry}>Tentar novamente</button></div>:content!==null?<TextContent data={content} kind={material.kind}/>:null}</div></dialog>
+ return <dialog ref={dlg} className="reader" onCancel={e=>{e.preventDefault();close()}}><header><div><small>{material.notebook.title}</small><h2>{kindLabel[material.kind]}</h2></div><button className="icon-btn" aria-label="Fechar material" onClick={close}><X size={24}/></button></header><div className="reader-content"><p className="notice">{realMode?'Validação científica pendente. Confira o conteúdo nas fontes.':labSession?'Material fictício de homologação.':'Leitura de homologação. Validação científica pendente.'}</p>{reading?<p role="status">Abrindo material…</p>:error?<div role="alert">{error} <button className="secondary-btn" onClick={retry}>Tentar novamente</button></div>:content!==null?<TextContent key={material.collection.id+material.notebook.id+material.generation.id+material.kind} data={content} kind={material.kind}/>:null}</div></dialog>
 }
+
