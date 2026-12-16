@@ -6,7 +6,7 @@ export class GooglePreviewSession {
   #origin;
   #fetch;
 
-  constructor(origin, fetcher = globalThis.fetch) {
+  constructor(origin, fetcher = globalThis.fetch.bind(globalThis)) {
     const parsed = new URL(origin);
     if (parsed.protocol !== 'https:' || parsed.origin !== origin || parsed.username || parsed.password) {
       throw new Error('Configure a origem HTTPS exata da API.');
@@ -26,13 +26,21 @@ export class GooglePreviewSession {
     if (!token || !['/auth/me', '/catalogo'].includes(path)) {
       throw new Error('Acesso não autorizado.');
     }
-    const response = await this.#fetch(this.#origin + path, {
-      headers: {Authorization: 'Bearer ' + token},
-      cache: 'no-store',
-      credentials: 'omit',
-      redirect: 'error',
-      referrerPolicy: 'no-referrer',
-    });
+    const fetcher = this.#fetch;
+    let response;
+    try {
+      response = await fetcher(this.#origin + path, {
+        headers: {Authorization: 'Bearer ' + token},
+        cache: 'no-store',
+        credentials: 'omit',
+        redirect: 'error',
+        referrerPolicy: 'no-referrer',
+      });
+    } catch {
+      const err = new Error('Não foi possível conectar à API.');
+      err.code = 'NETWORK';
+      throw err;
+    }
     if (!response.ok) {
       const err = new Error(response.status === 401 ? 'Entre novamente com o Google.' :
         response.status === 403 ? 'Conta não autorizada.' : 'Serviço indisponível.');
