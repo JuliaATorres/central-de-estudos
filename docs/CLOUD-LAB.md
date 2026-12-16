@@ -1,0 +1,21 @@
+# Homologação do backend de escrita — ambiente sintético isolado
+
+**Não é produção. Não gera conteúdo pelo NotebookLM.** Preservar `gh-pages`, `feat/persistencia-neon` e o serviço de prévia que já funciona. O laboratório é separado: autenticação Google → sessão opaca (20 min, memória do processo, revogação ao sair) → rotas reais v0.2 → fila durável Neon → motor sintético. Reinício invalida sessões; jobs abandonados NÃO são reenviados automaticamente. Limites de requisições por processo, chave de idempotência obrigatória, origem HTTPS exata. Não usar esse limiter de uma instância como garantia distribuída de segurança. Sem cookies do navegador, sem segredos no frontend. PDF fictício fica temporário e somente hash/nome entram no catálogo. Arquivos produzidos são explicitamente fictícios.
+
+## Implantação (apenas se franquias Free permitirem)
+
+- Usar banco `central_cloud_lab` separado numa branch **sintética**, jamais banco `neondb` de produção. Inicializar migrações 001/002 por administrador; inserir catálogo inicial `{"schema_version":3,"cloud_lab":"central-cloud-lab-v1","collections":[]}` na revisão 1. Criar role LOGIN dedicada `central_cloud_lab`, sem membership/CREATEDB/CREATEROLE/CREATE de schema, SELECT em todas as quatro tabelas; INSERT/UPDATE em jobs, INSERT/UPDATE em generated_files, UPDATE em catalog_state; sem DELETE/TRUNCATE. Configurar DSN TLS privado, hostname explícito, banco/role exatos.
+- Serviço Python separado Free, branch `feat/cloud-lab`, auto deploy desligado, build `pip install -r requirements-render-preview.txt`, start `python -m uvicorn backend_cloud_lab:create_cloud_lab --factory --host 0.0.0.0 --port $PORT --workers 1`, health `/health`.
+- Variáveis privadas: DATABASE_URL, CLOUD_LAB_NEON_HOST, GOOGLE_WEB_CLIENT_ID, GOOGLE_ALLOWED_EMAIL, CENTRAL_FRONTEND_ORIGIN, opcional GOOGLE_ALLOWED_SUBJECT (fixar antes de produção). Não transferir cookies do NotebookLM, token Drive ou role proprietária para o laboratório.
+- Frontend: `cd frontend; $env:VITE_CLOUD_LAB_URL='https://<lab>.onrender.com'; npm run build` (PowerShell). Publicar somente em URL de ensaio autorizada; build padrão mantém a API de prévia e controles de escrita desabilitados. CORS e CSP precisos. Não substituir a prévia já homologada sem autorização.
+- Testar criação, upload de PDF fictício, geração simulada dos três tipos, catálogo, leitura, idempotência, 401/403, logout e expiração. Testar encerramento abrupto e recuperação administrativa em seguida. Não confundir teste de storage em memória com SQL real, nem geração fictícia com motor/Google reais.
+
+## Gate de integração Google real
+
+Rodar em Windows, na venv que já contém notebooklm-py 0.8.7 e os SDKs, sem compartilhar arquivos:
+`python testar_acessos_google.py --conta <conta de estudos>`.
+Verifica refresh real Drive, escopo exato drive.file, usuário via about, identidade indicada no storage state e leitura NotebookLM, sem exibir tokens, nomes ou IDs. O comando não envia PDFs nem cria materiais. Se metadados da conta no storage state não forem encontrados, interrompe; não inferir a identidade a partir de cookies. A CLI pode atualizar sua sessão local conforme comportamento da versão instalada. O script não testa renovação após dias nem portabilidade de credenciais.
+
+Drive: autorização OAuth Desktop já validada; para acesso remoto avaliar armazenamento privado de credencial OAuth de escopo drive.file, confirmação periódica da conta e renovação, expiração em modo Testing, reautorização com operador. Não usar credenciais de outras contas. NotebookLM não oficial: estado de autenticação pode ter acesso amplo à conta Google, sessão pode expirar após transferência e filesystem Free é efêmero. Não tratar um snapshot de cookies como solução sustentável nem guardar no GitHub/chat. Antes de ativar motor real, escolher uma estratégia de credencial autorizada e segura; alternativa de contingência é executor privado local com fila remota (não atende autonomia total quando PC desligado). Não publicar alterações reais enquanto este gate não for aprovado.
+
+Base documental: https://render.com/docs/free ; https://github.com/teng-lin/notebooklm-py/blob/main/docs/auth-cookie-lifecycle.md ; https://github.com/teng-lin/notebooklm-py/blob/main/docs/configuration.md ; https://developers.google.com/identity/protocols/oauth2
