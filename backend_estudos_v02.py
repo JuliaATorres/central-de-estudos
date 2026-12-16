@@ -189,14 +189,15 @@ def content_file(storage,cid,nid,gid,kind):
     return Response(content=result,media_type='text/markdown' if kind=='report' else 'application/json',headers={'Cache-Control':'private, no-store'})
 
 
-def create_app(settings:Settings|None=None,storage=None,runner=invoke_engine):
+def create_app(settings:Settings|None=None,storage=None,runner=invoke_engine, *, authorization=None, api_docs=True, startup_check=None, health_response=None):
     settings=settings or Settings.from_env()
     @asynccontextmanager
     async def lifespan(app):
-        if len(settings.token)<32:raise RuntimeError('Defina CENTRAL_API_TOKEN com pelo menos 32 caracteres.')
+        if authorization is None and len(settings.token)<32:raise RuntimeError('Defina CENTRAL_API_TOKEN com pelo menos 32 caracteres.')
         if not settings.engine.is_file():raise RuntimeError('Motor Neon não encontrado.')
         try:
             queue=Queue(settings,storage if storage is not None else QueueStorage(),runner)
+            if startup_check is not None:startup_check(queue.storage)
             queue.start()
         except Exception:
             raise RuntimeError('Neon indisponível ou migrações não homologadas. Não há fallback local.') from None
@@ -205,16 +206,17 @@ def create_app(settings:Settings|None=None,storage=None,runner=invoke_engine):
         finally:queue.stop()
 
     app=FastAPI(title='Central de Estudos — API Neon (prévia privada)',version='0.2.0',lifespan=lifespan,
-                description='Uso local/privado até homologar autenticação remota. Uma operação ativa por banco. Não envia tarefas novamente após falha.')
+                description='Uso local/privado até homologar autenticação remota. Uma operação ativa por banco. Não envia tarefas novamente após falha.',
+                docs_url='/docs' if api_docs else None, redoc_url='/redoc' if api_docs else None, openapi_url='/openapi.json' if api_docs else None)
     security=HTTPBearer(auto_error=False)
     def auth(credentials:Annotated[HTTPAuthorizationCredentials|None,Depends(security)]):
         if not credentials or credentials.scheme.lower()!='bearer' or not hmac.compare_digest(credentials.credentials.encode(),settings.token.encode()):
             raise HTTPException(401,'Token ausente ou inválido.',headers={'WWW-Authenticate':'Bearer'})
-    router=APIRouter(dependencies=[Depends(auth)])
+    router=APIRouter(dependencies=[Depends(authorization if authorization is not None else auth)])
     Key=Annotated[str|None,Header(alias='Idempotency-Key',max_length=128)]
     def queue():return app.state.queue
     @app.get('/health',tags=['Sistema'])
-    def health():return {'status':'ok','mode':'neon','api_version':'0.2.0','engine':'0.5C','remote_health':'not_checked'}
+    def health():return health_response if health_response is not None else {'status':'ok','mode':'neon','api_version':'0.2.0','engine':'0.5C','remote_health':'not_checked'}
     @router.get('/catalogo',tags=['Catálogo'])
     def catalogo(incluir_inativos:bool=False):return catalog_projection(load_catalog(queue().storage),incluir_inativos)
     @router.get('/operacoes',tags=['Sistema'])
