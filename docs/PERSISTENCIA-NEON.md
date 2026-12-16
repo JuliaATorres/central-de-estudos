@@ -10,7 +10,7 @@
 - `recuperar_job_neon.py`: recuperação administrativa de job abandonado. Só executar depois de parar **todos** os servidores e confirmar que nenhum subprocesso do job está vivo. Não reenvia operações remotas; exige reconciliação e reconhecimento antes de novas escritas.
 - `testar_neon.py`: teste real do driver Python e do armazenamento em branch sintética, sem NotebookLM e Drive.
 - `migrations/001_persistencia.sql`, `002_job_exclusivo.sql`: esquema inicial e índice exclusivo de operação ativa.
-- `requirements-neon.txt`: dependência adicional psycopg 3. Fixar versão exata após homologação no Python 3.11.9.
+- `requirements-neon.txt`: dependência adicional psycopg 3. Versão `3.3.10` fixada após homologação no Python 3.11.9.
 
 Os scripts locais v0.1 e v0.5C permanecem intactos. Nenhuma credencial, PDF, catálogo real ou material gerado é publicado neste repositório.
 
@@ -20,7 +20,8 @@ Os scripts locais v0.1 e v0.5C permanecem intactos. Nenhuma credencial, PDF, cat
 - Produção `br-late-salad-b6jjet6p`: migração 001; não foi feita importação nem aplicada migração 002 nesta etapa.
 - Branch temporária `br-soft-pine-b6nxig5e`: migrações 001 e 002; dados exclusivamente sintéticos.
 - No Neon de teste, foi verificada a rejeição SQL de uma segunda operação ativa (restrição de unicidade) e a transição queued → running → completed.
-- 25 testes locais em Python 3.12.16 (12 de persistência e 13 de API/backend), com armazenamento e chamadas externas simulados. O driver psycopg e a comunicação real Python/Neon em Python 3.11.9 ainda precisam de homologação.
+- 25 testes locais em Python 3.12.16 (12 de persistência e 13 de API/backend), com armazenamento e chamadas externas simulados.
+- Homologação real concluída no Windows com Python 3.11.9, psycopg 3.3.10 e PostgreSQL 18.7, exclusivamente na branch de teste. Conexão, idempotência, exclusão mútua, checkpoint, integridade SHA-256 e rejeição de revisão antiga aprovados. Job sintético confirmado no Neon como completed, revisão 3, 3 arquivos sintéticos e 0 jobs ativos. Não implica homologação de chamadas reais ao NotebookLM/Drive pela API v0.2.
 - A produção, o NotebookLM e o Drive não sofreram mutações por este teste.
 
 A fila não promete execução exatamente uma vez em serviços externos: uma falha entre uma chamada remota e o checkpoint exige reconciliação; não reenviar automaticamente, nem usar fallback ao disco. Jobs queued/running encontrados no reinício não são executados ou marcados como abandonados automaticamente. A recuperação manual exige confirmar o encerramento do executor original. O frontend público nunca deve carregar credencial do Neon, Drive, NotebookLM ou token administrativo.
@@ -61,7 +62,7 @@ Dry-run verifica referências e conta registros. Ausências ou jobs ativos bloqu
 
 ## Próximos passos
 
-1. Homologar driver real no Python 3.11.9 (branch sintética).
+1. **Concluído:** homologar driver real no Python 3.11.9 (branch sintética).
 2. Validar dry-run e backup local, preparar aplicação da migração 002 e a importação real. Configurar credencial de privilégio mínimo/SSL para o backend, sem exposição pública.
 3. Validar operação integrada da API v0.2 com o motor, incluindo restart, falha de sessão, recuperação e acesso ao PDF/material. O teste local simulado não substitui essa etapa.
 4. Escolher hospedagem Python, estratégia de renovação de sessões NotebookLM/Drive e autenticação remota segura. Não publicar o backend atual na internet: o bearer token é uma proteção local de desenvolvimento; a gestão de acesso remoto ainda é pendente. A hospedagem gratuita não está homologada.
