@@ -20,7 +20,7 @@ Os scripts locais v0.1 e v0.5C permanecem intactos. Nenhuma credencial, PDF, cat
 - Produção `br-late-salad-b6jjet6p`: migrações 001 e 002 aplicadas e verificadas; a 002 foi autorizada explicitamente após homologação. Índice `jobs_one_active_idx` presente. Importação inicial realizada pelo operador a partir do backup e confirmada por consulta independente: revisão 1, contagens coincidentes com dry-run, todos os hashes SHA-256 dos arquivos corretos, nenhum job ativo.
 - Branch temporária `br-soft-pine-b6nxig5e`: migrações 001 e 002; dados exclusivamente sintéticos.
 - No Neon de teste, foi verificada a rejeição SQL de uma segunda operação ativa (restrição de unicidade) e a transição queued → running → completed.
-- 29 testes locais em Python 3.12.16 (12 de persistência, 13 de API/backend, 3 de validação do destino de importação e 1 de configuração privada do motor), com armazenamento e chamadas externas simulados.
+- 32 testes locais em Python 3.12.16 (12 de persistência, 13 de API/backend, 3 de validação do destino de importação, 1 de configuração privada do motor e 3 da prévia Render), com armazenamento e chamadas externas simulados.
 - Homologação real concluída no Windows com Python 3.11.9, psycopg 3.3.10 e PostgreSQL 18.7, exclusivamente na branch de teste. Conexão, idempotência, exclusão mútua, checkpoint, integridade SHA-256 e rejeição de revisão antiga aprovados. Job sintético confirmado no Neon como completed, revisão 3, 3 arquivos sintéticos e 0 jobs ativos. Não implica homologação de chamadas reais ao NotebookLM/Drive pela API v0.2.
 - A produção, o NotebookLM e o Drive não sofreram mutações por este teste.
 
@@ -82,12 +82,14 @@ Homologação real de leitura aprovada com Python 3.11.9: autenticação e rein�
 
 `testar_motor_neon.py` requer a confirmação explícita `HOMOLOGAR`, o hostname direto correto, uma coleção já existente para conferir a sessão NotebookLM, e a conta Drive esperada. Consulta a conta do Drive sem abrir login interativo. Cria exclusivamente uma nova disciplina de teste, um notebook, envia um PDF e gera um quiz selecionando somente a fonte enviada. Verifica o hash e a recuperação do quiz pelo FastAPI após reinício. Os dados de teste ficam preservados; nenhuma exclusão é automática. Ao falhar, não reenvie a operação: confira os jobs e o catálogo.
 
+**Homologado por execução real do operador:** quatro operações concluídas, upload duplo com integridade e sem geração automática, quiz de 26 questões, conteúdo recuperado via HTTP após reinício. O conector Neon confirmou revisão 26, quatro jobs completed, nenhum ativo, um quiz novo e nenhum hash divergente. O primeiro teste foi interrompido na verificação de sessão antes das escritas, e a tentativa seguinte passou. Validação científica permanece pendente.
+
 Configure o caminho privado do JSON OAuth Desktop com `CENTRAL_DRIVE_CREDENTIALS` ao iniciar a API ou `--drive-credentials` no teste de integração. Não copie segredos para o repositório. O código usa essa configuração apenas nos comandos que aceitam a opção.
 
 ## Próximos passos
 
 1. **Concluído:** homologar driver real no Python 3.11.9 (branch sintética).
 2. **Concluído:** dry-run, migração 002 de produção, importação inicial pelo operador e validação do banco. Configurar credencial de privilégio mínimo/SSL para o backend, sem exposição pública.
-3. Homologar leitura real da API v0.2 e validar operação integrada com o motor, incluindo restart, falha de sessão, recuperação e acesso ao PDF/material. O teste local simulado não substitui essa etapa.
-4. Escolher hospedagem Python, estratégia de renovação de sessões NotebookLM/Drive e autenticação remota segura. Não publicar o backend atual na internet: o bearer token é uma proteção local de desenvolvimento; a gestão de acesso remoto ainda é pendente. A hospedagem gratuita não está homologada.
+3. **Concluído para o fluxo principal:** leitura real, upload duplo, quiz seletivo e reinício da API v0.2. Pendentes as regressões multigeradores e a homologação de falhas/recuperação no Linux remoto. O teste local simulado não substitui essa etapa.
+4. Preparar e homologar a prévia gratuita Render, estratégia de renovação de sessões NotebookLM/Drive e autenticação remota segura. Ver [DEPLOY-RENDER.md](DEPLOY-RENDER.md). Não publicar o backend atual na internet: o bearer token é uma proteção local de desenvolvimento; a gestão de acesso remoto ainda é pendente. A hospedagem gratuita não está homologada.
 5. Conectar frontend no GitHub Pages, visualizador de PDFs, geração seletiva, gerenciamento, chat e evolução dos simulados.
