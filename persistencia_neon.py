@@ -193,7 +193,7 @@ class NeonStorage:
                 SET content=EXCLUDED.content,sha256=EXCLUDED.sha256,updated_at=now()
                 WHERE central_estudos.generated_files.sha256 <> EXCLUDED.sha256""", row)
 
-    def checkpoint(self, revision: int, catalog: dict, files: dict[str, bytes]) -> int:
+    def checkpoint(self, revision: int, catalog: dict, files: dict[str, bytes], *, fence=None) -> int:
         """Persiste um checkpoint antes de prosseguir com novas escritas externas.
 
         `files` contém apenas novos/alterados. Nenhum arquivo antigo é removido.
@@ -206,6 +206,8 @@ class NeonStorage:
         with self._connect() as conn:
             self._verify_version(conn)
             self._lock(conn)
+            if fence is not None:
+                fence(conn)
             current = conn.execute("SELECT revision FROM central_estudos.catalog_state WHERE singleton FOR UPDATE").fetchone()
             if not current or current[0] != revision:
                 raise Conflict("Catálogo mudou ou não foi inicializado. Não repita uma mutação sem reconciliar.")
