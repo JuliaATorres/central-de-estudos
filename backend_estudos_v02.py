@@ -40,11 +40,13 @@ class Settings:
     engine: Path
     state: Path
     token: str
+    drive_credentials: Path | None = None
 
     @staticmethod
     def from_env():
         local = Path(os.getenv('LOCALAPPDATA') or os.getenv('XDG_STATE_HOME') or (Path.home()/'.local'/'state'))
-        return Settings(BASE/'motor_estudos_neon.py',local/'CentralDeEstudos'/'api-neon-v02',os.getenv('CENTRAL_API_TOKEN',''))
+        credentials = os.getenv('CENTRAL_DRIVE_CREDENTIALS')
+        return Settings(BASE/'motor_estudos_neon.py',local/'CentralDeEstudos'/'api-neon-v02',os.getenv('CENTRAL_API_TOKEN',''),Path(credentials).expanduser().resolve() if credentials else None)
 
 
 def db_error(exc):
@@ -64,6 +66,9 @@ def invoke_engine(settings, args, jid, executor_id):
     env.pop('CENTRAL_API_TOKEN',None)
     with tempfile.TemporaryDirectory(prefix='job-',dir=settings.state) as root:
         cmd=[sys.executable,str(settings.engine),*args,'--out',root]
+        if settings.drive_credentials and (args[0] == 'upload' or args[0] == 'mover-notebook'
+                or args[0] == 'excluir' or args[0].startswith('renomear-')):
+            cmd += ['--drive-credentials', str(settings.drive_credentials)]
         try:
             process=subprocess.run(cmd,cwd=str(settings.engine.parent),env=env,shell=False,
                                    capture_output=True,encoding='utf-8',errors='replace',timeout=7200)
