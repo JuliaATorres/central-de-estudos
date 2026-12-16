@@ -20,7 +20,7 @@ Os scripts locais v0.1 e v0.5C permanecem intactos. Nenhuma credencial, PDF, cat
 - Produção `br-late-salad-b6jjet6p`: migrações 001 e 002 aplicadas e verificadas; a 002 foi autorizada explicitamente após homologação. Índice `jobs_one_active_idx` presente. Importação inicial realizada pelo operador a partir do backup e confirmada por consulta independente: revisão 1, contagens coincidentes com dry-run, todos os hashes SHA-256 dos arquivos corretos, nenhum job ativo.
 - Branch temporária `br-soft-pine-b6nxig5e`: migrações 001 e 002; dados exclusivamente sintéticos.
 - No Neon de teste, foi verificada a rejeição SQL de uma segunda operação ativa (restrição de unicidade) e a transição queued → running → completed.
-- 28 testes locais em Python 3.12.16 (12 de persistência, 13 de API/backend e 3 de validação do destino de importação), com armazenamento e chamadas externas simulados.
+- 29 testes locais em Python 3.12.16 (12 de persistência, 13 de API/backend, 3 de validação do destino de importação e 1 de configuração privada do motor), com armazenamento e chamadas externas simulados.
 - Homologação real concluída no Windows com Python 3.11.9, psycopg 3.3.10 e PostgreSQL 18.7, exclusivamente na branch de teste. Conexão, idempotência, exclusão mútua, checkpoint, integridade SHA-256 e rejeição de revisão antiga aprovados. Job sintético confirmado no Neon como completed, revisão 3, 3 arquivos sintéticos e 0 jobs ativos. Não implica homologação de chamadas reais ao NotebookLM/Drive pela API v0.2.
 - A produção, o NotebookLM e o Drive não sofreram mutações por este teste.
 
@@ -76,7 +76,13 @@ Não envie a URL de conexão pelo chat. Nenhuma senha deve ir ao repositório.
 & $py .\testar_api_neon.py --expected-host "HOST_DIRETO_PRODUCAO"
 ```
 
-Não substitui o teste integrado de mutações NotebookLM e Drive. Os testes locais do script com armazenamento simulado (conteúdo ativo e arquivado) passaram.
+Homologação real de leitura aprovada com Python 3.11.9: autenticação e reinício confirmados, integridade de todos os arquivos, conteúdos ativos acessíveis e conteúdos inativos bloqueados. Não houve chamadas externas nem alterações no banco.
+
+## Homologação integrada do motor
+
+`testar_motor_neon.py` requer a confirmação explícita `HOMOLOGAR`, o hostname direto correto, uma coleção já existente para conferir a sessão NotebookLM, e a conta Drive esperada. Consulta a conta do Drive sem abrir login interativo. Cria exclusivamente uma nova disciplina de teste, um notebook, envia um PDF e gera um quiz selecionando somente a fonte enviada. Verifica o hash e a recuperação do quiz pelo FastAPI após reinício. Os dados de teste ficam preservados; nenhuma exclusão é automática. Ao falhar, não reenvie a operação: confira os jobs e o catálogo.
+
+Configure o caminho privado do JSON OAuth Desktop com `CENTRAL_DRIVE_CREDENTIALS` ao iniciar a API ou `--drive-credentials` no teste de integração. Não copie segredos para o repositório. O código usa essa configuração apenas nos comandos que aceitam a opção.
 
 ## Próximos passos
 
