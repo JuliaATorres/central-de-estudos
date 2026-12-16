@@ -1,0 +1,2 @@
+# Compatibilidade: a dependência Google está no arquivo principal da prévia.
+-r requirements-render-preview.txt
