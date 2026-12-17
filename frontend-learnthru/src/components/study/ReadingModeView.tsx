@@ -1,3 +1,4 @@
+import {PrivatePdfLink} from './PrivatePdfLink';
 import { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -256,7 +257,7 @@ export function ReadingModeView({
               {viewingSource.pageCount ? ` · ${viewingSource.pageCount} páginas` : ''}
             </p>
 
-            {viewingSource.localObjectUrl ? (
+            {!viewingSource.isDemo && !viewingSource.localObjectUrl ? <PrivatePdfLink source={viewingSource}/> : viewingSource.localObjectUrl ? (
               <div className="rounded-[10px] overflow-hidden border border-[#D6DDE6] bg-[#F6F5FA]">
                 <iframe
                   src={viewingSource.localObjectUrl}

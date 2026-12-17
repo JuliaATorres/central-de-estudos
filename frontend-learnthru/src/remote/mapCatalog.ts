@@ -48,7 +48,13 @@ export async function mapCatalog(catalog:Catalog, email:string, reader:Reader) {
       id:n.id,title:n.title,completed:false,notes:'',notebookId:n.id,
       sources:n.sources.map(s=>{
         const data=record(s);
-        return {id:s.id,topicId:n.id,title:s.title,fileName:string(data.filename)||s.title,mimeType:'application/pdf',sizeLabel:'Tamanho não informado',uploadedAt:string(data.created_at).slice(0,10),previewText:'Documento registrado no catálogo. A prévia integral do PDF ainda não está disponível nesta interface.',isDemo:false} as TopicSource;
+        const docs=record(record(n).documents);
+        const matching=Object.values(docs).map(record).filter(d=>d.notebooklm_source_id===s.id&&d.status==='complete');
+        const doc=matching.length===1?matching[0]:{};
+        const candidate=string(data.drive_file_id)||string(record(doc.drive).id);
+        const driveFileId=/^[A-Za-z0-9_-]{10,180}$/.test(candidate)?candidate:undefined;
+        const bytes=doc.bytes;
+        return {id:s.id,topicId:n.id,title:s.title,fileName:string(doc.original_filename)||string(data.filename)||s.title,mimeType:'application/pdf',sizeLabel:typeof bytes==='number'&&bytes>0?(bytes/1048576).toFixed(1)+' MB':'Tamanho não informado',uploadedAt:string(data.created_at).slice(0,10),previewText:'Documento original registrado no catálogo.',driveFileId,isDemo:false} as TopicSource;
       }),
       generatedMaterials:artifacts.filter(m=>m.collection.id===c.id&&m.notebook.id===n.id).flatMap(m=>{
         const item=loaded.get(m.id); return item?[item]:[];

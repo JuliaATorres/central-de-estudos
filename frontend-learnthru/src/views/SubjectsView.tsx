@@ -340,7 +340,7 @@ export function SubjectsView() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button disabled={remote}
+              <button hidden={remote} disabled={remote}
                 type="button"
                 onClick={() => openRenameSubjectModal(activeSubject)}
                 className="lt-btn lt-btn--subtle !min-h-[38px] !px-3.5"
@@ -348,7 +348,7 @@ export function SubjectsView() {
                 <Pencil className="w-3.5 h-3.5" />
                 <span>Renomear</span>
               </button>
-              <button disabled={remote}
+              <button hidden={remote} disabled={remote}
                 type="button"
                 onClick={() => toggleArchiveSubject(activeSubject.id)}
                 className="lt-btn lt-btn--subtle !min-h-[38px] !px-3.5"
@@ -365,7 +365,7 @@ export function SubjectsView() {
                   </>
                 )}
               </button>
-              <button disabled={remote}
+              <button hidden={remote} disabled={remote}
                 type="button"
                 onClick={() => openDeleteSubjectModal(activeSubject)}
                 className="lt-btn lt-btn--subtle !min-h-[38px] !px-3.5 !text-[#A52F48] hover:!bg-[#FCE8EC]"
@@ -373,7 +373,7 @@ export function SubjectsView() {
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Excluir</span>
               </button>
-              <button disabled={remote}
+              <button hidden={remote} disabled={remote}
                 type="button"
                 onClick={() => {
                   setNewTopicTitle('');
@@ -472,7 +472,7 @@ export function SubjectsView() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      <button disabled={remote}
+                      <button hidden={remote} disabled={remote}
                         type="button"
                         onClick={() => openRenameTopicModal(topic)}
                         className="lt-btn lt-btn--subtle !min-h-[36px] !px-3"
@@ -480,7 +480,7 @@ export function SubjectsView() {
                         <Pencil className="w-3.5 h-3.5" />
                         <span>Renomear</span>
                       </button>
-                      <button disabled={remote}
+                      <button hidden={remote} disabled={remote}
                         type="button"
                         onClick={() => openMoveTopicModal(topic)}
                         className="lt-btn lt-btn--subtle !min-h-[36px] !px-3"
@@ -488,7 +488,7 @@ export function SubjectsView() {
                         <ArrowRightLeft className="w-3.5 h-3.5" />
                         <span>Mover</span>
                       </button>
-                      <button disabled={remote}
+                      <button hidden={remote} disabled={remote}
                         type="button"
                         onClick={() => toggleArchiveTopic(activeSubject.id, topic.id)}
                         className="lt-btn lt-btn--subtle !min-h-[36px] !px-3"
@@ -539,7 +539,7 @@ export function SubjectsView() {
           </p>
         </div>
 
-        <button disabled={remote}
+        <button hidden={remote} disabled={remote}
           type="button"
           onClick={() => setIsNewModalOpen(true)}
           className="lt-btn lt-btn--primary self-start sm:self-auto"
@@ -613,7 +613,7 @@ export function SubjectsView() {
                 : 'Disciplinas arquivadas permanecem guardadas e podem ser restauradas aqui.'}
           </p>
           {subjectFilter === 'active' && !nameQuery.trim() && (
-            <button disabled={remote}
+            <button hidden={remote} disabled={remote}
               type="button"
               onClick={() => setIsNewModalOpen(true)}
               className="mt-4 lt-btn lt-btn--primary"
@@ -670,7 +670,7 @@ export function SubjectsView() {
 
                 <div className="pt-3 border-t border-current/15 flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex items-center gap-1.5">
-                    <button disabled={remote}
+                    <button hidden={remote} disabled={remote}
                       type="button"
                       onClick={() => openRenameSubjectModal(sub)}
                       aria-label={`Renomear ${sub.name}`}
@@ -681,7 +681,7 @@ export function SubjectsView() {
                       <span>Renomear</span>
                     </button>
 
-                    <button disabled={remote}
+                    <button hidden={remote} disabled={remote}
                       type="button"
                       onClick={() => toggleArchiveSubject(sub.id)}
                       aria-label={sub.archived ? `Restaurar ${sub.name}` : `Arquivar ${sub.name}`}
@@ -702,7 +702,7 @@ export function SubjectsView() {
                     </button>
                   </div>
 
-                  <button disabled={remote}
+                  <button hidden={remote} disabled={remote}
                     type="button"
                     onClick={() => openDeleteSubjectModal(sub)}
                     aria-label={`Excluir ${sub.name}`}
@@ -826,7 +826,7 @@ export function SubjectsView() {
           {subError && <p className="text-[12px] font-semibold text-[#A52F48]">{subError}</p>}
 
           <div className="pt-2 flex justify-end gap-3">
-            <button disabled={remote}
+            <button hidden={remote} disabled={remote}
               type="button"
               onClick={() => setIsNewModalOpen(false)}
               className="lt-btn lt-btn--subtle !min-h-[44px] !px-5 !rounded-full"
@@ -1030,7 +1030,7 @@ export function SubjectsView() {
           {newTopicError && <p className="text-[12px] font-semibold text-[#A52F48]">{newTopicError}</p>}
 
           <div className="pt-2 flex justify-end gap-3">
-            <button disabled={remote}
+            <button hidden={remote} disabled={remote}
               type="button"
               onClick={() => setIsNewTopicOpen(false)}
               className="lt-btn lt-btn--subtle !min-h-[44px] !px-5 !rounded-full"

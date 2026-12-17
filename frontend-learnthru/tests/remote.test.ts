@@ -45,3 +45,13 @@ test('empty real catalog does not fall back to demonstration',async()=>{
  assert.equal(state.subjects.length,0);assert.equal(state.questionAttempts.length,0);assert.deepEqual(warnings,[]);
 });
 test('rejects invalid origin',()=>assert.throws(()=>new LabSession('https://example.test',undefined,'real-study-cloud')));
+
+test('maps only validated Drive file IDs for original PDFs', async()=>{
+ const c=structuredClone(catalog);
+ Object.assign(c.collections[0].notebooks[0].sources[0],{drive_file_id:'valid_Original-123'});
+ const r=await mapCatalog(c,'test@example.invalid',{content:async()=>{throw Error('skip')}});
+ assert.equal(r.state.subjects[0].topics[0].sources?.[0].driveFileId,'valid_Original-123');
+ Object.assign(c.collections[0].notebooks[0].sources[0],{drive_file_id:'https://untrusted.example'});
+ const q=await mapCatalog(c,'test@example.invalid',{content:async()=>{throw Error('skip')}});
+ assert.equal(q.state.subjects[0].topics[0].sources?.[0].driveFileId,undefined);
+});

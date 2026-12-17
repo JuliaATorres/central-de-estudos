@@ -7,12 +7,12 @@ import {INITIAL_STUDY_STATE} from '../src/data/initialData';
 test('workspace excludes academic catalog, history, auth and demos',()=>{
  const s={...INITIAL_STUDY_STATE,tasks:[]};
  const w=workspaceOf(s);
- assert.deepEqual(Object.keys(w).sort(),['preferences','profile','tasks']);
+ assert.deepEqual(Object.keys(w).sort(),['marks','preferences','profile','tasks']);
  assert.equal('email' in w.profile,false);
  const next=applyWorkspace(s,{...w,preferences:{...w.preferences,defaultReminderMinutes:10}});
  assert.equal(next.preferences.defaultReminderMinutes,10);
  assert.equal(next.profile.email,s.profile.email);
- assert.equal(next.sessions,s.sessions);assert.equal(next.subjects,s.subjects);
+ assert.equal(next.sessions,s.sessions);assert.deepEqual(next.subjects.map(x=>x.id),s.subjects.map(x=>x.id));
  assert.equal(validWorkspacePage({revision:0,workspace:null}),true);
  assert.equal(validWorkspacePage({revision:2,workspace:null}),false);
 });
@@ -33,4 +33,12 @@ test('workspace requests use revision key and conflict never clears authenticate
  const request=calls.at(-1)!;
  assert.equal(new Headers(request.opts?.headers).get('Idempotency-Key'),'workspace-4');
  assert.equal(JSON.parse(String(request.opts?.body)).revision,4);
+});
+
+test('marks preserve completion/favorites through catalog refresh and relogin',()=>{
+ const s={...INITIAL_STUDY_STATE,subjects:INITIAL_STUDY_STATE.subjects.map(sub=>({...sub,topics:sub.topics.map(top=>({...top,completed:true}))}))};
+ const w=workspaceOf(s);
+ const fresh={...INITIAL_STUDY_STATE,subjects:INITIAL_STUDY_STATE.subjects.map(sub=>({...sub,topics:sub.topics.map(top=>({...top,completed:false}))}))};
+ const loaded=applyWorkspace(fresh,w);
+ assert.ok(loaded.subjects.every(sub=>sub.topics.every(top=>top.completed)));
 });

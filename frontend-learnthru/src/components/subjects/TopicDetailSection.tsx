@@ -1,3 +1,4 @@
+import {PrivatePdfLink} from '../study/PrivatePdfLink';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Archive,
@@ -250,7 +251,7 @@ export function TopicDetailSection({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button disabled={remote}
+            <button hidden={remote} disabled={remote}
               type="button"
               onClick={onOpenRenameTopic}
               className="lt-btn lt-btn--subtle !min-h-[38px] !px-3.5"
@@ -258,7 +259,7 @@ export function TopicDetailSection({
               <Pencil className="w-3.5 h-3.5" />
               <span>Renomear</span>
             </button>
-            <button disabled={remote}
+            <button hidden={remote} disabled={remote}
               type="button"
               onClick={onOpenMoveTopic}
               className="lt-btn lt-btn--subtle !min-h-[38px] !px-3.5"
@@ -266,7 +267,7 @@ export function TopicDetailSection({
               <ArrowRightLeft className="w-3.5 h-3.5" />
               <span>Mover</span>
             </button>
-            <button disabled={remote}
+            <button hidden={remote} disabled={remote}
               type="button"
               onClick={onToggleArchiveTopic}
               className="lt-btn lt-btn--subtle !min-h-[38px] !px-3.5"
@@ -313,7 +314,7 @@ export function TopicDetailSection({
               className="sr-only"
               aria-label="Enviar arquivos PDF para fontes originais"
             />
-            <button disabled={remote}
+            <button hidden={remote} disabled={remote}
               type="button"
               onClick={() => fileInputRef.current?.click()}
               className="lt-btn lt-btn--secondary !min-h-[40px] !px-5 text-[13px]"
@@ -388,7 +389,7 @@ export function TopicDetailSection({
                     <Eye className="w-3.5 h-3.5" />
                     <span>Visualizar</span>
                   </button>
-                  <button disabled={remote}
+                  <button hidden={remote} disabled={remote}
                     type="button"
                     onClick={() => {
                       setRenamingSource(src);
@@ -399,7 +400,7 @@ export function TopicDetailSection({
                     <Pencil className="w-3.5 h-3.5" />
                     <span>Renomear</span>
                   </button>
-                  <button disabled={remote}
+                  <button hidden={remote} disabled={remote}
                     type="button"
                     onClick={() => setDeletingSource(src)}
                     aria-label={`Remover fonte ${src.title}`}
@@ -430,7 +431,7 @@ export function TopicDetailSection({
             </p>
           </div>
 
-          <button disabled={remote}
+          <button hidden={remote} disabled={remote}
             type="button"
             onClick={() => openGenerateModal()}
             className="lt-btn lt-btn--primary !min-h-[40px] !px-5 text-[13px] self-start sm:self-auto"
@@ -511,7 +512,7 @@ export function TopicDetailSection({
                       {mat.isDemo ? 'Demonstrativo fictício' : 'Gerado nesta sessão'}
                     </span>
                     <div className="flex items-center gap-2">
-                      <button disabled={remote}
+                      <button hidden={remote} disabled={remote}
                         type="button"
                         onClick={() => deleteTopicMaterial(subject.id, topic.id, mat.id)}
                         aria-label={`Excluir material ${mat.title}`}
@@ -556,7 +557,7 @@ export function TopicDetailSection({
               </p>
             </div>
 
-            {viewingSource.localObjectUrl ? (
+            {!viewingSource.isDemo && !viewingSource.localObjectUrl ? <PrivatePdfLink source={viewingSource}/> : viewingSource.localObjectUrl ? (
               <div className="rounded-[10px] overflow-hidden border border-[#D6DDE6] bg-[#F6F5FA]">
                 <iframe
                   src={viewingSource.localObjectUrl}
@@ -610,14 +611,14 @@ export function TopicDetailSection({
             />
           </div>
           <div className="pt-2 flex justify-end gap-3">
-            <button disabled={remote}
+            <button hidden={remote} disabled={remote}
               type="button"
               onClick={() => setRenamingSource(null)}
               className="lt-btn lt-btn--subtle !min-h-[42px] !px-5 !rounded-full"
             >
               Cancelar
             </button>
-            <button disabled={remote} type="submit" className="lt-btn lt-btn--primary !min-h-[42px]">
+            <button hidden={remote} disabled={remote} type="submit" className="lt-btn lt-btn--primary !min-h-[42px]">
               Salvar nome
             </button>
           </div>
@@ -646,14 +647,14 @@ export function TopicDetailSection({
                   : ''}
               </p>
               <div className="pt-2 flex justify-end gap-3">
-                <button disabled={remote}
+                <button hidden={remote} disabled={remote}
                   type="button"
                   onClick={() => setDeletingSource(null)}
                   className="lt-btn lt-btn--subtle !min-h-[42px] !px-5 !rounded-full"
                 >
                   Cancelar
                 </button>
-                <button disabled={remote}
+                <button hidden={remote} disabled={remote}
                   type="button"
                   onClick={() => {
                     deleteTopicSource(subject.id, topic.id, deletingSource.id);

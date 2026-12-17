@@ -241,6 +241,7 @@ export interface StudySessionLog {
 }
 
 export interface StudyAppState {
+  materialMarks?: Record<string,{completed:boolean;favorite:boolean}>;
   profile: StudentProfile;
   preferences: StudyPreferences;
   subjects: Subject[];

@@ -274,3 +274,6 @@
 .remote-management .secondary-btn { background: #3B599A; color: white; min-height: 42px; border-radius: 24px; padding: 8px 18px; align-self: start; width: fit-content; }
 .remote-management button:disabled, button:disabled { opacity: .55; cursor: not-allowed; }
 .remote-management [role=alert] { color: #A52F48; }
+
+/* In real mode, unavailable demonstration-only controls must not remain active or visible. */
+button[hidden], input[hidden] { display: none !important; }

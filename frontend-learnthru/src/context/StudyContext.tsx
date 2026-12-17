@@ -1,5 +1,5 @@
 import {useWorkspace} from '../remote/useWorkspace';
-import type {WorkspacePage,WorkspaceStatus} from '../remote/workspace';
+import {applyMarks,marksOf,type WorkspacePage,type WorkspaceStatus} from '../remote/workspace';
 import {mergeHistory,recordsOf,type HistoryStatus,type HistoryRecord} from '../remote/history';
 import type {LabSession} from '../remote/api';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -306,7 +306,7 @@ export function StudyProvider({ children, remoteState, historyClient, workspaceC
   useEffect(() => {
     if (remoteState) {
       for(const s of remoteState.sessions)savedIds.current.add(s.id);
-      setState(prev => ({...prev, subjects: remoteState.subjects, materials: remoteState.materials,...mergeHistory(recordsOf(prev.sessions,prev.questionAttempts),recordsOf(remoteState.sessions,remoteState.questionAttempts))}));
+      setState(prev => ({...prev, subjects: applyMarks(remoteState.subjects,marksOf(prev)), materialMarks:marksOf(prev), materials: remoteState.materials,...mergeHistory(recordsOf(prev.sessions,prev.questionAttempts),recordsOf(remoteState.sessions,remoteState.questionAttempts))}));
     }
   }, [remoteState]);
 

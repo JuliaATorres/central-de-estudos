@@ -1,3 +1,4 @@
+import {PrivatePdfLink} from '../components/study/PrivatePdfLink';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -798,7 +799,7 @@ export function LibraryView() {
               </p>
             </div>
 
-            {activePdfEntry.source.localObjectUrl ? (
+            {!activePdfEntry.source.isDemo && !activePdfEntry.source.localObjectUrl ? <PrivatePdfLink source={activePdfEntry.source}/> : activePdfEntry.source.localObjectUrl ? (
               <div className="space-y-2">
                 <div className="rounded-[10px] overflow-hidden border border-[#D6DDE6] bg-[#F6F5FA]">
                   <iframe
