@@ -1,3 +1,4 @@
+import {useCalendarSync} from '../remote/useCalendarSync';
 import {useWorkspace} from '../remote/useWorkspace';
 import {applyMarks,marksOf,type WorkspacePage,type WorkspaceStatus} from '../remote/workspace';
 import {mergeHistory,recordsOf,type HistoryStatus,type HistoryRecord} from '../remote/history';
@@ -145,6 +146,7 @@ interface StudyContextValue {
 
   // Configuração preparada do Google Agenda
   calendarConfig: CalendarIntegrationConfig;
+  calendarSync: ReturnType<typeof useCalendarSync>;
   updateCalendarConfig: (patch: Partial<CalendarIntegrationConfig>) => void;
   resetCalendarConfig: () => void;
 
@@ -270,6 +272,9 @@ export function StudyProvider({ children, remoteState, historyClient, workspaceC
     remote ? {...DEFAULT_GOOGLE_CALENDAR_CONFIG, defaultReminderMinutes:state.preferences.defaultReminderMinutes,mobilePushNotifications:state.preferences.notificationsEnabled} : googleCalendarService.getConfig()
   );
 
+  const calendarSync=useCalendarSync(workspaceClient,state,setState,selectedDateISO,workspaceStatus);
+  const visibleState=useMemo(()=>remote?{...state,tasks:[...state.tasks.filter(t=>!calendarSync.linked.has(t.id)),...calendarSync.tasks]}:state,[state,remote,calendarSync.tasks,calendarSync.linked]);
+  const displayedCalendarConfig=remote?{...calendarConfig,status:calendarSync.status==='connected'?'connected' as const:calendarSync.status==='checking'?'oauth_pending' as const:'disconnected' as const,accountEmail:calendarSync.status==='connected'?state.profile.email:undefined,syncEnabled:calendarSync.status==='connected'}:calendarConfig;
   useEffect(()=>{if(remote)setCalendarConfig(prev=>({...prev,defaultReminderMinutes:state.preferences.defaultReminderMinutes,mobilePushNotifications:state.preferences.notificationsEnabled}))},[remote,state.preferences.defaultReminderMinutes,state.preferences.notificationsEnabled]);
 
   const setSelectedSubjectId = useCallback((id: string | null) => {
@@ -866,6 +871,8 @@ export function StudyProvider({ children, remoteState, historyClient, workspaceC
     };
 
     const updateTask: StudyContextValue['updateTask'] = (taskId, patch) => {
+      if(taskId.startsWith('google:')){void calendarSync.mutate(taskId,patch);return;}
+      if(remote&&calendarSync.busy){window.alert('Aguarde a sincronização da agenda.');return;}
       setState((prev) => {
         const subjectsMap = new Map(prev.subjects.map((s) => [s.id, s]));
         return {
@@ -914,6 +921,7 @@ export function StudyProvider({ children, remoteState, historyClient, workspaceC
     };
 
     const toggleTaskStatus = (taskId: string) => {
+      if(taskId.startsWith('google:')){const current=calendarSync.tasks.find(t=>t.id===taskId);if(current)void calendarSync.mutate(taskId,{status:current.status==='done'?'pending':'done'});return;}
       setState((prev) => ({
         ...prev,
         tasks: prev.tasks.map((t) =>
@@ -923,6 +931,8 @@ export function StudyProvider({ children, remoteState, historyClient, workspaceC
     };
 
     const deleteTask = (taskId: string) => {
+      if(taskId.startsWith('google:')){if(window.confirm('Excluir também este compromisso da agenda Google?'))void calendarSync.mutate(taskId,null);return;}
+      if(remote&&calendarSync.busy){window.alert('Aguarde a sincronização da agenda.');return;}
       setState((prev) => ({
         ...prev,
         tasks: prev.tasks.filter((t) => t.id !== taskId),
@@ -1081,7 +1091,7 @@ export function StudyProvider({ children, remoteState, historyClient, workspaceC
     };
 
     return {
-      state,
+      state:visibleState,
       remote,
       historyStatus, workspaceStatus,retryWorkspace,reloadWorkspace,
       retryHistory,
@@ -1099,7 +1109,8 @@ export function StudyProvider({ children, remoteState, historyClient, workspaceC
       setActiveMaterial,
       focusMode,
       setFocusMode,
-      calendarConfig,
+      calendarConfig:displayedCalendarConfig,
+      calendarSync,
       updateCalendarConfig,
       resetCalendarConfig,
       updateProfile,
@@ -1150,7 +1161,7 @@ export function StudyProvider({ children, remoteState, historyClient, workspaceC
     selectedTopicId,
     activeMaterial,
     focusMode,
-    calendarConfig,
+    calendarConfig,visibleState,displayedCalendarConfig,calendarSync,
   ]);
 
   return <StudyContext.Provider value={value}>{children}</StudyContext.Provider>;

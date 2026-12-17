@@ -67,7 +67,7 @@ export function GoogleCalendarModal({ open, onClose }: GoogleCalendarModalProps)
     onClose();
   };
 
-  if(remote)return <Modal open={open} onClose={onClose} title="Exportar ao Google Agenda"><CalendarExportPanel open={open}/></Modal>;
+  if(remote)return <Modal open={open} onClose={onClose} title="Sincronização com Google Agenda"><CalendarExportPanel open={open}/></Modal>;
 
   return (
     <Modal open={open} onClose={onClose} title="Integração com Google Agenda">

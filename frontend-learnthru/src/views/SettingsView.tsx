@@ -442,7 +442,7 @@ export function SettingsView({remoteData}: {remoteData?: RemoteData} = {}) {
       status: googleCalendarState,
       detail: calendarConfig.accountEmail && hasValidSession
         ? `Conta configurada: ${calendarConfig.accountEmail}`
-        : remote?'Envio voluntário disponível: autorize o Google Agenda ao exportar um compromisso.':'Autorização OAuth ainda não vinculada.',
+        : remote?'Sincronização automática dos compromissos após autorização da mesma conta.':'Autorização OAuth ainda não vinculada.',
       icon: Calendar,
     },
     {

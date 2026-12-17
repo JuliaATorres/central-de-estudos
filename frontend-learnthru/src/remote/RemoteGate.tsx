@@ -71,7 +71,6 @@ export function RemoteGate({children}:{children:(data:RemoteData)=>ReactNode}) {
   if(data)return children({session,...data,refresh,logout});
   return <main className="min-h-dvh grid place-items-center bg-[#ECECF0] px-5">
     <section className="bg-white rounded-2xl p-8 max-w-md w-full space-y-5">
-      <p className="text-[#3B599A] font-bold text-lg">Learnthru</p>
       <h1 className="text-2xl font-bold text-[#25354F]">Central de Estudos</h1>
       <p className="text-sm text-[#526074]">Entre com sua conta autorizada para acessar disciplinas, documentos e materiais reais.</p>
       {busy?<p role="status">Conectando e carregando seu catálogo…</p>:<div ref={googleButton} />}

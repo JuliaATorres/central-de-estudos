@@ -23,7 +23,7 @@ function AppShell({remoteData}: {remoteData?: RemoteData}) {
   const {
     state,
     selectedSubjectId, selectedTopicId, historyStatus, retryHistory, workspaceStatus,retryWorkspace,reloadWorkspace,
-    activeRoute,
+    activeRoute,calendarSync,
     activeMaterial,
     setActiveMaterial,
     toggleMaterialCompleted,
@@ -71,6 +71,8 @@ function AppShell({remoteData}: {remoteData?: RemoteData}) {
             <GlobalSearchResults />
             {remoteData && <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-white p-3 text-xs text-[#526074]">
               <span>Catálogo real conectado.</span>
+              <span role="status" className={calendarSync.status==='error'?'text-[#A52F48]':''}>{calendarSync.busy?'Sincronizando Google Agenda…':calendarSync.status==='connected'?'Google Agenda sincronizado':calendarSync.status==='checking'?'Verificando Google Agenda…':'Google Agenda não conectado'}</span>
+              {calendarSync.message&&<p role="status" className="w-full text-[#A52F48]">{calendarSync.message}</p>}
               <span role="status" className={historyStatus==='error'?'text-[#A52F48]':''}>{historyStatus==='saved'?'Histórico sincronizado':historyStatus==='pending'?'Salvando histórico…':historyStatus==='error'?'Histórico não confirmado pelo servidor.':'Histórico apenas nesta sessão.'}</span>
               {historyStatus==='error'&&<button type="button" className="lt-btn lt-btn--subtle" onClick={retryHistory}>Repetir gravação</button>}
               <span role="status" className={workspaceStatus==='error'||workspaceStatus==='conflict'?'text-[#A52F48]':''}>{workspaceStatus==='saved'?'Agenda e preferências sincronizadas':workspaceStatus==='pending'?'Salvando agenda e preferências…':workspaceStatus==='conflict'?'Alteração em outro dispositivo; mudanças locais não enviadas.':workspaceStatus==='error'?'Agenda e preferências não confirmadas pelo servidor.':'Agenda e preferências apenas nesta sessão.'}</span>

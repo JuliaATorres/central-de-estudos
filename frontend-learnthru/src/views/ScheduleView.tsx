@@ -372,7 +372,7 @@ export function ScheduleView() {
             className="lt-btn lt-btn--secondary !min-h-[40px] !px-4 text-[13px] whitespace-nowrap shrink-0"
           >
             <Calendar className="w-4 h-4 shrink-0" />
-            <span>Conectar Google Agenda</span>
+            <span>Google Agenda</span>
           </button>
 
           <button

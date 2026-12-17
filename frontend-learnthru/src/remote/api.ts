@@ -68,6 +68,9 @@ export class LabSession {
     const res=await this.#protected('/estudo/historico',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':record.session.id},body:JSON.stringify(record)});
     if(res?.saved!==true||res.id!==record.session.id)throw new ApiError('Gravação não confirmada');
   }
+  async calendarToken() {return this.#protected("/calendar/token") as Promise<{status:string;access_token?:string;expires_in?:number}>}
+  async calendarConnect(code:string) {return this.#protected("/calendar/connect",{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":crypto.randomUUID()},body:JSON.stringify({code})}) as Promise<{status:string;access_token?:string;expires_in?:number}>}
+  async calendarDisconnect() {return this.#protected("/calendar/disconnect",{method:"POST",headers:{"Idempotency-Key":crypto.randomUUID()},body:""})}
   async workspace() {
     const v=await this.#protected('/estudo/espaco');
     if(!validWorkspacePage(v))throw new ApiError('Espaço de trabalho inválido');
