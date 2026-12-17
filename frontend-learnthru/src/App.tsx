@@ -1,3 +1,4 @@
+import {lazy, Suspense} from 'react';
 import { realMode } from './remote/api';
 import { RemoteGate, type RemoteData } from './remote/RemoteGate';
 import { Management } from './remote/Management';
@@ -10,12 +11,12 @@ import { RightPanel } from './components/layout/RightPanel';
 import { GlobalSearchResults } from './components/layout/GlobalSearchResults';
 import { Modal } from './components/ui/Modal';
 import { DashboardView } from './views/DashboardView';
-import { SubjectsView } from './views/SubjectsView';
-import { StudyView } from './views/StudyView';
-import { ScheduleView } from './views/ScheduleView';
-import { LibraryView } from './views/LibraryView';
-import { PerformanceView } from './views/PerformanceView';
-import { SettingsView } from './views/SettingsView';
+const SubjectsView = lazy(() => import('./views/SubjectsView').then(module => ({default:module.SubjectsView})));
+const StudyView = lazy(() => import('./views/StudyView').then(module => ({default:module.StudyView})));
+const ScheduleView = lazy(() => import('./views/ScheduleView').then(module => ({default:module.ScheduleView})));
+const LibraryView = lazy(() => import('./views/LibraryView').then(module => ({default:module.LibraryView})));
+const PerformanceView = lazy(() => import('./views/PerformanceView').then(module => ({default:module.PerformanceView})));
+const SettingsView = lazy(() => import('./views/SettingsView').then(module => ({default:module.SettingsView})));
 import { formatDateDots } from './utils/date';
 
 function AppShell({remoteData}: {remoteData?: RemoteData}) {
@@ -59,7 +60,7 @@ function AppShell({remoteData}: {remoteData?: RemoteData}) {
     <div className="min-h-dvh w-full">
       {isConcentrationMode ? (
         <main className="min-h-dvh w-full bg-[#ECECF0] px-4 py-6 sm:px-8 sm:py-8">
-          <div className="max-w-[960px] mx-auto">{renderView()}</div>
+          <div className="max-w-[960px] mx-auto"><Suspense fallback={<p role="status">Carregando…</p>}>{renderView()}</Suspense></div>
         </main>
       ) : (
         <div className="lt-shell">
@@ -69,11 +70,11 @@ function AppShell({remoteData}: {remoteData?: RemoteData}) {
             <TopBar />
             <GlobalSearchResults />
             {remoteData && <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-white p-3 text-xs text-[#526074]">
-              <span>Catálogo real conectado. Agenda, preferências e desempenho desta versão ficam apenas nesta sessão.</span>
+              <span>Homologação Learnthru. Catálogo real conectado. Agenda, preferências e desempenho ainda são temporários. Operações de gerenciamento afetam o catálogo real.</span>
               <button type="button" className="lt-btn lt-btn--subtle" onClick={remoteData.logout}>Sair</button>
               {remoteData.warnings.length>0&&<p role="status" className="w-full text-[#A52F48]">{remoteData.warnings.length} material(is) não puderam ser lidos e não serão substituídos por exemplos.</p>}
             </div>}
-            {renderView()}
+            <Suspense fallback={<p role="status">Carregando…</p>}>{renderView()}</Suspense>
             {remoteData && <div className="remote-management mt-6" hidden={activeRoute !== 'subjects'}>
               <Management session={remoteData.session} collections={remoteData.catalog.collections}
                 collection={remoteData.catalog.collections.find(c=>c.id===selectedSubjectId)??null}
