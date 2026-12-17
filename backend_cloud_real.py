@@ -120,12 +120,17 @@ def create_cloud_real(config=None,storage=None,verifier=verify_google_token,sett
     if os.environ.get('CENTRAL_HISTORY_ENABLED')=='1':
         from study_history import HistoryStorage
         history=HistoryStorage(storage._connect)
+    workspace=None
+    if os.environ.get('CENTRAL_WORKSPACE_ENABLED')=='1':
+        from student_workspace import WorkspaceStorage
+        workspace=WorkspaceStorage(storage._connect)
     def start(st):
         if isinstance(st,RealStorage):st.verify_role()
         state=st.catalog()
         if not state:raise StorageError('Catálogo real não inicializado.')
         verify_catalog(state[1])
         if history is not None:history.verify()
+        if workspace is not None:workspace.verify()
     return create_secured_app(config,GoogleAuthenticator(config,verifier),sessions or Sessions(),settings,storage,
-        gate.run,start,MODE,{'status':'ok','mode':MODE,'writes_require_google_preflight':True},gate.can_write,gate.check,history_storage=history)
+        gate.run,start,MODE,{'status':'ok','mode':MODE,'writes_require_google_preflight':True},gate.can_write,gate.check,history_storage=history,workspace_storage=workspace)
 

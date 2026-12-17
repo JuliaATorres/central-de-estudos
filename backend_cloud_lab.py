@@ -63,7 +63,7 @@ def create_cloud_lab(config=None, storage=None, verifier=verify_google_token, se
         check_catalog(st.catalog()[1])
     return create_secured_app(config,authenticator,sessions,settings,storage,partial(lab_runner,storage),start,'synthetic-write-lab',{'status':'ok','mode':'synthetic-write-lab','external_calls':False})
 
-def create_secured_app(config,authenticator,sessions,settings,storage,runner,start,mode,health_response,write_guard=None,integration_check=None,history_storage=None):
+def create_secured_app(config,authenticator,sessions,settings,storage,runner,start,mode,health_response,write_guard=None,integration_check=None,history_storage=None,workspace_storage=None):
     def authorize(request:Request):return sessions.verify(bearer(request))
     app=create_app(settings,storage,runner=runner,authorization=authorize,api_docs=False,startup_check=start,health_response=health_response)
     @app.post('/auth/session')
@@ -89,7 +89,7 @@ def create_secured_app(config,authenticator,sessions,settings,storage,runner,sta
             if path not in ('/health','/auth/session','/auth/logout'):
                 sessions.verify(bearer(request),write=method=='POST')
                 if method=='POST' and not request.headers.get('idempotency-key','').strip():raise HTTPException(422,'Idempotency-Key obrigatória.')
-                if method=='POST' and not (history_storage is not None and path=='/estudo/historico') and write_guard is not None and not write_guard():raise HTTPException(503,'Integrações Google precisam ser conectadas ou renovadas.')
+                if method=='POST' and not ((history_storage is not None and path=='/estudo/historico') or (workspace_storage is not None and path=='/estudo/espaco')) and write_guard is not None and not write_guard():raise HTTPException(503,'Integrações Google precisam ser conectadas ou renovadas.')
             if method=='POST':
                 raw=request.headers.get('content-length')
                 if raw is None or not raw.isdigit() or int(raw)>12*1024*1024:raise HTTPException(413,'Envio acima do limite ou tamanho não informado.')
@@ -105,6 +105,9 @@ def create_secured_app(config,authenticator,sessions,settings,storage,runner,sta
     if history_storage is not None:
         from study_history import register_history
         register_history(app,authorize,history_storage)
+    if workspace_storage is not None:
+        from student_workspace import register_workspace
+        register_workspace(app,authorize,workspace_storage)
     app.add_middleware(CORSMiddleware,allow_origins=[config.frontend_origin],allow_methods=['GET','HEAD','POST'],allow_headers=['Authorization','Content-Type','Idempotency-Key'],allow_credentials=False,max_age=120)
     return app
 
