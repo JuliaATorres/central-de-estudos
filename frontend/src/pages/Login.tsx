@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, Loader2 } from 'lucide-react';
 import { useStore } from '@/store';
-import { Session } from '@/api';
+import { session } from '@/api';
 import { loadGoogle, renderGoogle, disableAutoSelect } from '@/google';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -15,7 +15,6 @@ export function LoginPage() {
   const [googleLoaded, setGoogleLoaded] = useState(false);
   const [googleError, setGoogleError] = useState(false);
   const googleButtonRef = useRef<HTMLDivElement>(null);
-  const session = useRef(new Session());
 
   useEffect(() => {
     // Load Google Identity Services
@@ -68,7 +67,7 @@ export function LoginPage() {
     setLoading(true);
 
     try {
-      const identity = await session.current.login(response.credential);
+      const identity = await session.login(response.credential);
       if (identity.authenticated) {
         setUser({ email: identity.email });
         navigate('/');

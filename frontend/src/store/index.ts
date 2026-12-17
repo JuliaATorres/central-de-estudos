@@ -1,9 +1,10 @@
 import { create } from 'zustand';
 import type { CatalogProjection, JobResponse, AdminOperation } from '@/types';
 import { api } from '@/utils/api';
+import { session } from '@/api';
 
 interface AppState {
-  // Auth
+  // Auth - now uses shared session from api.ts
   user: { email: string } | null;
   isAuthenticated: boolean;
   mode: string;
@@ -46,33 +47,30 @@ interface AppState {
 
 export const useStore = create<AppState>()(
   (set, get) => ({
-    // Auth
+    // Auth - delegate to shared session
     user: null,
-    isAuthenticated: false,
+    isAuthenticated: session.signedIn,
     mode: 'unknown',
     setUser: (user: { email: string } | null) => {
       set({ user, isAuthenticated: !!user });
     },
     logout: () => {
-      api.logout();
+      session.logout();
       set({ user: null, isAuthenticated: false, catalog: null, mode: 'unknown' });
     },
     checkAuth: async () => {
-      const token = api.getSessionToken();
-      if (!token) {
+      if (!session.signedIn) {
         set({ isAuthenticated: false, user: null });
         return false;
       }
       try {
-        const user = await api.getCurrentUser();
-        if (user.authenticated) {
-          set({ user: { email: user.email }, isAuthenticated: true, mode: user.mode });
-          return true;
-        }
-        return false;
+        // Verify session by fetching catalog
+        await session.catalog();
+        set({ isAuthenticated: true });
+        return true;
       } catch {
-        api.clearSession();
-        set({ isAuthenticated: false, user: null, catalog: null });
+        session.logout();
+        set({ isAuthenticated: false, user: null });
         return false;
       }
     },
@@ -116,7 +114,6 @@ export const useStore = create<AppState>()(
         if (job.status === 'completed' || job.status === 'failed' || job.status === 'interrupted') {
           return job;
         }
-        // Continue polling
         await new Promise((resolve) => setTimeout(resolve, 2000));
         return get().pollJob(jobId);
       } catch {
@@ -129,7 +126,6 @@ export const useStore = create<AppState>()(
     fetchOperations: async () => {
       try {
         const ops = await api.getOperations();
-        // Map API response (Portuguese) to store format (English)
         set({
           operations: {
             pending: ops.pendente,

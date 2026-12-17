@@ -30,7 +30,7 @@ export function QuizStudy({ questions }: QuizStudyProps) {
 
   if (finished) {
     return (
-      <section className="study-panel space-y-4">
+      <section className="study-panel space-y-4" style={{ color: '#382A34' }}>
         <div className="text-center mb-6">
           <h3 className="text-xl font-bold text-text mb-2">Simulado concluído</h3>
           <div className="study-score inline-flex items-center gap-4 p-4 rounded-xl bg-rosa-suave">
@@ -138,7 +138,7 @@ export function QuizStudy({ questions }: QuizStudyProps) {
   };
 
   return (
-    <section className="study-panel space-y-4">
+    <section className="study-panel space-y-4" style={{ color: '#382A34' }}>
       <div className="flex items-center justify-between">
         <strong>Questão {index + 1} de {attempt.length}</strong>
         <span className="text-sm text-gray-500">{score.correct + score.incorrect} respondidas</span>
@@ -263,7 +263,7 @@ export function CardStudy({ cards }: CardStudyProps) {
 
   if (done === parsedCards.length) {
     return (
-      <section className="study-panel space-y-4 text-center">
+      <section className="study-panel space-y-4 text-center" style={{ color: '#382A34' }}>
         <h3 className="text-xl font-bold text-text">Revisão concluída</h3>
         <div className="study-score inline-flex items-center gap-4 p-4 rounded-xl bg-rosa-suave">
           <span className="text-3xl font-bold text-primary">{known}/{parsedCards.length}</span>
@@ -283,7 +283,7 @@ export function CardStudy({ cards }: CardStudyProps) {
   }
 
   return (
-    <section className="study-panel space-y-4">
+    <section className="study-panel space-y-4" style={{ color: '#382A34' }}>
       <div className="flex items-center justify-between">
         <strong>Cartão {index + 1} de {parsedCards.length}</strong>
         <span className="text-sm text-gray-500">{done} revisados</span>
