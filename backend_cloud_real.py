@@ -116,10 +116,16 @@ def create_cloud_real(config=None,storage=None,verifier=verify_google_token,sett
         storage=RealStorage(dsn)
     gate=gate or CredentialsGate(config.allowed_email,os.environ['CENTRAL_NLM_ANCHOR_COLLECTION'])
     settings=settings or Settings(BASE/'motor_estudos_neon.py',gate.root/'jobs','',gate.client)
+    history=None
+    if os.environ.get('CENTRAL_HISTORY_ENABLED')=='1':
+        from study_history import HistoryStorage
+        history=HistoryStorage(storage._connect)
     def start(st):
         if isinstance(st,RealStorage):st.verify_role()
         state=st.catalog()
         if not state:raise StorageError('Catálogo real não inicializado.')
         verify_catalog(state[1])
+        if history is not None:history.verify()
     return create_secured_app(config,GoogleAuthenticator(config,verifier),sessions or Sessions(),settings,storage,
-        gate.run,start,MODE,{'status':'ok','mode':MODE,'writes_require_google_preflight':True},gate.can_write,gate.check)
+        gate.run,start,MODE,{'status':'ok','mode':MODE,'writes_require_google_preflight':True},gate.can_write,gate.check,history_storage=history)
+
