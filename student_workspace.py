@@ -52,7 +52,11 @@ class Profile(StrictModel):
     institution:Short=''
     avatar:str=Field(max_length=350000,pattern=r'^(?:data:image/jpeg;base64,[A-Za-z0-9+/=]+)?$')
     studyPeriod:Literal['Manhã','Tarde','Noite']
+class Mark(StrictModel):
+    completed:bool=False
+    favorite:bool=False
 class Workspace(StrictModel):
+    marks:dict[Id,Mark]=Field(default_factory=dict,max_length=10000)
     tasks:list[Task]=Field(max_length=1000)
     preferences:Preferences
     profile:Profile

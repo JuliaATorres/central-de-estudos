@@ -131,6 +131,6 @@ def create_cloud_real(config=None,storage=None,verifier=verify_google_token,sett
         verify_catalog(state[1])
         if history is not None:history.verify()
         if workspace is not None:workspace.verify()
-    return create_secured_app(config,GoogleAuthenticator(config,verifier),sessions or Sessions(),settings,storage,
+    return create_secured_app(config,GoogleAuthenticator(config,verifier),sessions or Sessions(ttl=6*3600),settings,storage,
         gate.run,start,MODE,{'status':'ok','mode':MODE,'writes_require_google_preflight':True},gate.can_write,gate.check,history_storage=history,workspace_storage=workspace)
 
