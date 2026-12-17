@@ -124,6 +124,11 @@ def create_cloud_real(config=None,storage=None,verifier=verify_google_token,sett
     if os.environ.get('CENTRAL_WORKSPACE_ENABLED')=='1':
         from student_workspace import WorkspaceStorage
         workspace=WorkspaceStorage(storage._connect)
+    calendar=None
+    secret=os.getenv("GOOGLE_WEB_CLIENT_SECRET")
+    if secret:
+        from calendar_auth import CalendarAuth
+        calendar=CalendarAuth(storage._connect,config,secret)
     def start(st):
         if isinstance(st,RealStorage):st.verify_role()
         state=st.catalog()
@@ -132,5 +137,5 @@ def create_cloud_real(config=None,storage=None,verifier=verify_google_token,sett
         if history is not None:history.verify()
         if workspace is not None:workspace.verify()
     return create_secured_app(config,GoogleAuthenticator(config,verifier),sessions or Sessions(ttl=6*3600),settings,storage,
-        gate.run,start,MODE,{'status':'ok','mode':MODE,'writes_require_google_preflight':True},gate.can_write,gate.check,history_storage=history,workspace_storage=workspace)
+        gate.run,start,MODE,{'status':'ok','mode':MODE,'writes_require_google_preflight':True},gate.can_write,gate.check,history_storage=history,workspace_storage=workspace,calendar_enabled=True,calendar_auth=calendar)
 
