@@ -1,3 +1,4 @@
+import {validHistoryRecord,type HistoryPage,type HistoryRecord} from './history';
 import { isCatalog, type Material } from './catalog.ts'
 export const CLIENT_ID = '762156893514-1qkphqrnk6ia3o6q4lf8ea89fglc59ub.apps.googleusercontent.com'
 export class ApiError extends Error { readonly status?: number; constructor(message: string, status?: number) { super(message); this.status = status } }
@@ -50,6 +51,22 @@ export class LabSession {
   async inactiveCatalog() { const v = await this.#protected('/catalogo?incluir_inativos=true'); if (!isCatalog(v)) throw new ApiError('Catálogo inválido'); return v }
   async content(m: Material, signal?: AbortSignal) { const parts = [m.collection.id, m.notebook.id, m.generation.id, m.kind]; if (parts.some(x => !/^[-\w]+$/.test(x))) throw new Error('Material inválido'); return this.#protected('/conteudo/' + parts.join('/'), { signal }) }
   async submit(path: string, body: Record<string, unknown> | FormData, key: string) { const headers: Record<string, string> = { 'Idempotency-Key': key }; if (!(body instanceof FormData)) headers['Content-Type'] = 'application/json'; const result = await this.#protected(path, { method: 'POST', headers, body: body instanceof FormData ? body : JSON.stringify(body) }); if (typeof result?.id !== 'string') throw new ApiError('Operação não confirmada'); return result as Job }
+  async history():Promise<HistoryRecord[]> {
+    const records:HistoryRecord[]=[];let after=0;
+    for(let page=0;page<100;page++){
+      const v=await this.#protected('/estudo/historico?limit=200&after='+after) as HistoryPage;
+      if(!v||!Array.isArray(v.records)||!v.records.every(validHistoryRecord))throw new ApiError('Histórico inválido');
+      records.push(...v.records);
+      if(v.next===null)return records;
+      if(!Number.isSafeInteger(v.next)||v.next<=after)throw new ApiError('Paginação inválida');
+      after=v.next;
+    }
+    throw new ApiError('Histórico acima do limite de leitura');
+  }
+  async saveHistory(record:HistoryRecord) {
+    const res=await this.#protected('/estudo/historico',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':record.session.id},body:JSON.stringify(record)});
+    if(res?.saved!==true||res.id!==record.session.id)throw new ApiError('Gravação não confirmada');
+  }
   async job(id: string) { if (!/^[a-fA-F0-9-]{36}$/.test(id)) throw new Error('Job inválido'); return this.#protected('/jobs/' + id) as Promise<Job> }
 }
 

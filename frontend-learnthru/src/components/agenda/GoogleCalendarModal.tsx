@@ -1,3 +1,4 @@
+import {CalendarExportPanel} from './CalendarExportPanel';
 import React, { useEffect, useState } from 'react';
 import { Bell, Calendar, CheckCircle2, Info, Smartphone } from 'lucide-react';
 import { useStudy } from '../../context/StudyContext';
@@ -15,7 +16,7 @@ interface GoogleCalendarModalProps {
 }
 
 export function GoogleCalendarModal({ open, onClose }: GoogleCalendarModalProps) {
-  const { state, calendarConfig, updateCalendarConfig } = useStudy();
+  const { state, remote, calendarConfig, updateCalendarConfig } = useStudy();
   const hasValidSession = Boolean(state.profile.email?.trim());
 
   const [accountEmail, setAccountEmail] = useState(calendarConfig.accountEmail ?? '');
@@ -65,6 +66,8 @@ export function GoogleCalendarModal({ open, onClose }: GoogleCalendarModalProps)
     });
     onClose();
   };
+
+  if(remote)return <Modal open={open} onClose={onClose} title="Exportar ao Google Agenda"><CalendarExportPanel open={open}/></Modal>;
 
   return (
     <Modal open={open} onClose={onClose} title="Integração com Google Agenda">

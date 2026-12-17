@@ -1,4 +1,6 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {mergeHistory,recordsOf,type HistoryStatus,type HistoryRecord} from '../remote/history';
+import type {LabSession} from '../remote/api';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { academicWorkspaceService } from '../services/academicWorkspaceService';
 import {
   CalendarIntegrationConfig,
@@ -119,6 +121,8 @@ export type UpdateTaskPayload = Partial<Omit<StudyTask, 'id'>>;
 interface StudyContextValue {
   state: StudyAppState;
   remote: boolean;
+  historyStatus: HistoryStatus;
+  retryHistory: () => void;
   activeRoute: NavRoute;
   setActiveRoute: (route: NavRoute) => void;
   searchQuery: string;
@@ -240,9 +244,13 @@ interface StudyContextValue {
 
 const StudyContext = createContext<StudyContextValue | null>(null);
 
-export function StudyProvider({ children, remoteState }: { children: React.ReactNode; remoteState?: StudyAppState }) {
+export function StudyProvider({ children, remoteState, historyClient }: { children: React.ReactNode; remoteState?: StudyAppState; historyClient?: LabSession }) {
   const remote = Boolean(remoteState);
   const [state, setState] = useState<StudyAppState>(() => remoteState ?? studyRepository.load());
+  const [historyStatus,setHistoryStatus]=useState<HistoryStatus>(historyClient?'saved':'unavailable');
+  const [retryVersion,setRetryVersion]=useState(0);
+  const savedIds=useRef(new Set((remoteState?.sessions||[]).map(s=>s.id)));
+  const retryHistory=useCallback(()=>setRetryVersion(v=>v+1),[]);
   const [activeRoute, setActiveRouteState] = useState<NavRoute>(getInitialRoute);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDateISO, setSelectedDateISO] = useState(() => getTodayInSaoPauloISO());
@@ -286,8 +294,35 @@ export function StudyProvider({ children, remoteState }: { children: React.React
   }, [state, remote]);
 
   useEffect(() => {
-    if (remoteState) setState(prev => ({...prev, subjects: remoteState.subjects, materials: remoteState.materials}));
+    if (remoteState) {
+      for(const s of remoteState.sessions)savedIds.current.add(s.id);
+      setState(prev => ({...prev, subjects: remoteState.subjects, materials: remoteState.materials,...mergeHistory(recordsOf(prev.sessions,prev.questionAttempts),recordsOf(remoteState.sessions,remoteState.questionAttempts))}));
+    }
   }, [remoteState]);
+
+  const inFlight=useRef(false);
+  const mounted=useRef(true);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;}},[]);
+  const frozenRecords=useRef(new Map<string,HistoryRecord>());
+  useEffect(()=>{
+    if(!historyClient){setHistoryStatus('unavailable');return;}
+    if(inFlight.current)return;
+    const pending=recordsOf(state.sessions,state.questionAttempts).filter(r=>!savedIds.current.has(r.session.id));
+    if(!pending.length){setHistoryStatus('saved');return;}
+    inFlight.current=true;setHistoryStatus('pending');
+    void (async()=>{
+      try {
+        for(const candidate of pending){
+          const body=frozenRecords.current.get(candidate.session.id)??candidate;
+          frozenRecords.current.set(candidate.session.id,body);
+          await historyClient.saveHistory(body);
+          savedIds.current.add(candidate.session.id);frozenRecords.current.delete(candidate.session.id);
+        }
+        if(mounted.current){setHistoryStatus('saved');setRetryVersion(v=>v+1);}
+      }catch{if(mounted.current)setHistoryStatus('error');}
+      finally {inFlight.current=false;}
+    })();
+  },[historyClient,state.sessions,state.questionAttempts,retryVersion]);
 
   const value = useMemo<StudyContextValue>(() => {
     const updateCalendarConfig = (patch: Partial<CalendarIntegrationConfig>) => {
@@ -1038,6 +1073,8 @@ export function StudyProvider({ children, remoteState }: { children: React.React
     return {
       state,
       remote,
+      historyStatus,
+      retryHistory,
       activeRoute,
       setActiveRoute,
       searchQuery,
@@ -1092,6 +1129,8 @@ export function StudyProvider({ children, remoteState }: { children: React.React
   }, [
     state,
     remote,
+    historyStatus,
+    retryHistory,
     activeRoute,
     setActiveRoute,
     searchQuery,
