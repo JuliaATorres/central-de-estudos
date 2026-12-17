@@ -127,7 +127,7 @@ class Settings(BaseSettings):
         self.drive_token_dir.mkdir(parents=True, exist_ok=True)
 
         # Allow short tokens in testing environment
-        if len(self.api_token) < 32 and self.environment != "testing":
+        if len(self.api_token) < 32 and self.environment not in ("testing", "development"):
             raise ValueError(
                 "CENTRAL_API_TOKEN must be at least 32 characters"
             )
@@ -158,10 +158,23 @@ class Settings(BaseSettings):
         return self.data_dir / "server.lock"
 
 
-@lru_cache()
+# Global settings instance
+_current_settings: Settings | None = None
+
+
 def get_settings() -> Settings:
-    """Get cached settings instance."""
-    return Settings()
+    """Get current settings instance."""
+    global _current_settings
+    if _current_settings is None:
+        _current_settings = Settings()
+    return _current_settings
 
 
-settings = get_settings()
+def reset_settings() -> None:
+    """Reset settings instance (for testing)."""
+    global _current_settings
+    _current_settings = None
+
+
+# For backward compatibility - this will be updated by reset_settings()
+settings: Settings = Settings()

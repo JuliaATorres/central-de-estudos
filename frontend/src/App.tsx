@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { Layout } from './components/layout/Layout';
 import { Dashboard } from './pages/Dashboard';
@@ -13,6 +13,9 @@ import { Card, CardContent } from './components/ui/Card';
 import { Input } from './components/ui/Input';
 import { Button } from './components/ui/Button';
 import toast from 'react-hot-toast';
+
+// Get base path for GitHub Pages deployment
+const basePath = import.meta.env.BASE_URL || '/';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, checkAuth } = useStore();
@@ -31,7 +34,7 @@ function PrivateRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to={`${basePath}login`} replace />;
   }
 
   return <>{children}</>;
@@ -39,6 +42,7 @@ function PrivateRoute({ children }: { children: React.ReactNode }) {
 
 function LoginPage() {
   const { setToken } = useStore();
+  const navigate = useNavigate();
   const [token, setTokenInput] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -59,6 +63,7 @@ function LoginPage() {
       await api.validateToken();
       setToken(token);
       toast.success('Login realizado com sucesso!');
+      navigate(basePath); // Redirect to dashboard after login
     } catch {
       setError('Token inválido ou servidor indisponível');
       api.clearToken();
@@ -115,16 +120,16 @@ function LoginPage() {
 function App() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route path={`${basePath}login`} element={<LoginPage />} />
       <Route element={<PrivateRoute><Layout /></PrivateRoute>}>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/disciplinas" element={<Disciplinas />} />
-        <Route path="/biblioteca" element={<Biblioteca />} />
-        <Route path="/upload" element={<UploadPage />} />
-        <Route path="/operacoes" element={<Operacoes />} />
-        <Route path="/configuracoes" element={<Configuracoes />} />
+        <Route path={basePath} element={<Dashboard />} />
+        <Route path={`${basePath}disciplinas`} element={<Disciplinas />} />
+        <Route path={`${basePath}biblioteca`} element={<Biblioteca />} />
+        <Route path={`${basePath}upload`} element={<UploadPage />} />
+        <Route path={`${basePath}operacoes`} element={<Operacoes />} />
+        <Route path={`${basePath}configuracoes`} element={<Configuracoes />} />
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<Navigate to={basePath} replace />} />
     </Routes>
   );
 }

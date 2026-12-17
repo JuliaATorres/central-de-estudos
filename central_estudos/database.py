@@ -33,7 +33,7 @@ from sqlalchemy.orm import (
     sessionmaker,
 )
 
-from .config import settings
+from .config import get_settings
 from .schemas import (
     AdminOperationKind,
     AdminOperationStatus,
@@ -55,16 +55,20 @@ class Base(DeclarativeBase):
         uuid.UUID: PG_UUID(as_uuid=True).with_variant(String(36), "sqlite"),
     }
 
+    # Ensure UUID is stored as string in both SQLite and PostgreSQL
+    # SQLite stores UUID as TEXT, PostgreSQL uses native UUID type
+
 
 def get_engine():
     """Create database engine."""
-    url = settings.database_url
+    s = get_settings()
+    url = s.database_url
     connect_args = {}
     if url.startswith("sqlite"):
         connect_args = {"check_same_thread": False}
     engine = create_engine(
         url,
-        echo=settings.database_echo,
+        echo=s.database_echo,
         connect_args=connect_args,
         pool_pre_ping=True,
     )

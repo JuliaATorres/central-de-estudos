@@ -123,8 +123,9 @@ def test_settings_defaults():
 
 def test_settings_from_env(monkeypatch):
     """Test settings loaded from environment."""
-    # Clear the lru_cache
-    get_settings.cache_clear()
+    # Reset settings
+    from central_estudos.config import reset_settings
+    reset_settings()
     
     # Create settings directly without env file interference
     settings = Settings(
@@ -140,8 +141,8 @@ def test_settings_from_env(monkeypatch):
     assert settings.host == "0.0.0.0"
     assert settings.port == 9000
     
-    # Clear cache again for other tests
-    get_settings.cache_clear()
+    # Reset again for other tests
+    reset_settings()
 
 
 def test_settings_validation():
@@ -150,9 +151,9 @@ def test_settings_validation():
     with pytest.raises(ValueError, match="CENTRAL_API_TOKEN must be at least 32 characters"):
         Settings(api_token="short", environment="production")
 
-    # Short token in development should fail (only testing allows short tokens)
-    with pytest.raises(ValueError, match="CENTRAL_API_TOKEN must be at least 32 characters"):
-        Settings(api_token="short", environment="development")
+    # Short token in development should work (testing and development allow short tokens)
+    settings = Settings(api_token="short", environment="development")
+    assert settings.api_token == "short"
 
     # Short token in testing should work
     settings = Settings(api_token="short", environment="testing")

@@ -431,6 +431,7 @@ async def lifespan(app: FastAPI):
     if not settings.engine_script.is_file():
         raise RuntimeError("O motor gerador_estudos_v05c.py não está na pasta esperada.")
 
+    # Always initialize database and load catalog
     init_db()
     load_or_migrate_catalog()
     queue.start()

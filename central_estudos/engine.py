@@ -247,6 +247,7 @@ def sync_catalog_from_db() -> dict:
 def load_or_migrate_catalog() -> dict:
     """Load catalog from database, migrating from JSON if needed."""
     with session_scope() as session:
+        # Check if database has any collections
         count = session.execute(select(CollectionModel)).scalars().first()
         if count is None:
             # Empty database, try to migrate from JSON
@@ -257,6 +258,23 @@ def load_or_migrate_catalog() -> dict:
                 print(f"Migração concluída: {counts}")
             else:
                 print("Nenhum catálogo encontrado. Iniciando vazio.")
+        else:
+            # Database has data, check if JSON is out of sync
+            json_path = settings.catalog_path
+            if json_path.exists():
+                try:
+                    import json
+                    with open(json_path, 'r', encoding='utf-8-sig') as f:
+                        json_data = json.load(f)
+                    # Check if JSON has data that's not in DB (e.g., admin_history)
+                    if json_data.get('admin_history') and not session.execute(
+                        select(AdminOperationModel).where(AdminOperationModel.status == AdminOperationStatus.COMPLETE)
+                    ).scalars().first():
+                        print("Catálogo JSON tem dados não sincronizados. Sincronizando do JSON...")
+                        # The migration will add missing data
+                        migrate_from_json_catalog(json_path)
+                except Exception as e:
+                    print(f"Aviso: não foi possível verificar sincronismo do JSON: {e}")
     return sync_catalog_from_db()
 
 
@@ -349,6 +367,15 @@ def sync_db_to_json() -> None:
                 }
             c_dict["notebooks"].append(n_dict)
         json_data["collections"].append(c_dict)
+
+    # Backup existing catalog before overwriting
+    json_path = settings.catalog_path
+    if json_path.exists():
+        import shutil
+        from datetime import datetime
+        backup_path = json_path.parent / f"catalogo.backup.{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+        shutil.copy2(json_path, backup_path)
+        print(f"Backup do catálogo criado: {backup_path}")
 
     # Admin operations
     with session_scope() as session:

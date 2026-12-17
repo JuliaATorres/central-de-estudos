@@ -19,6 +19,11 @@ const getApiBase = () => {
     // Check for explicit API URL in localStorage or env
     const stored = localStorage.getItem('central_api_base');
     if (stored) return stored;
+    // Check if we're on GitHub Pages (production)
+    if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+      // In production, use the API URL from environment or default
+      return `${window.location.origin}/api`;
+    }
     // Default to relative path for proxy in development
     return '/api';
   }
