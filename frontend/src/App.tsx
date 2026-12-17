@@ -317,12 +317,9 @@ export function App() {
     try {
       if (demo) { setContent(demoContent[m.kind]); return }
       const result = await session.content(m, ctrl.signal)
-      // Parse content through study parsers before setting
+      // Store raw content; TextContent will parse once
       if (!ctrl.signal.aborted && n === epoch.current) {
-        let parsed: unknown = result
-        if (m.kind === 'quiz') parsed = parseQuiz(result)
-        else if (m.kind === 'flashcards') parsed = parseCards(result)
-        setContent(parsed)
+        setContent(result)
       }
     } catch (e) {
       if (!ctrl.signal.aborted && n === epoch.current) {
