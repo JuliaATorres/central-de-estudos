@@ -1,17 +1,18 @@
 export type Kind = 'quiz' | 'flashcards' | 'report'
+export type GenerationKind = Kind
 export type Output = { artifact_id?: string; title?: string; questions?: number; cards?: number; words?: number }
-export type Generation = {id: string; outputs: Partial<Record<Kind,Output>>; scientific_validation?: string}
+export type Generation = {id: string; outputs: Partial<Record<Kind,Output>>; scientific_validation?: string; created_at: string}
 export type Source = {id: string; title: string; status?: string}
 export type Notebook = {id: string; title: string; sources: Source[]; generations: Generation[]}
 export type Collection = {id: string; name: string; notebooks: Notebook[]}
 export type Catalog = {collections: Collection[]}
-export type Material = {collection: Collection; notebook: Notebook; generation: Generation; kind: Kind; output: Output}
-export const kindLabel: Record<Kind,string> = {quiz:'Questões',flashcards:'Flashcards',report:'Resumo'}
+export type Material = {id: string; collection: Collection; notebook: Notebook; generation: Generation; kind: Kind; output: Output}
+export const kindLabel: Record<Kind,string> = {quiz:'Quiz',flashcards:'Flashcards',report:'Resumo'}
 export function materialsOf(collections: Collection[]): Material[] {
   return collections.flatMap(collection => collection.notebooks.flatMap(notebook => notebook.generations.flatMap(generation =>
     (['quiz','flashcards','report'] as const).flatMap(kind => {
       const output = generation.outputs[kind]
-      return output ? [{collection,notebook,generation,kind,output}] : []
+      return output ? [{id: `${collection.id}-${notebook.id}-${generation.id}-${kind}`, collection,notebook,generation,kind,output}] : []
     })
   )))
 }

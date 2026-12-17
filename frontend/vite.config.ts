@@ -10,30 +10,6 @@ export default defineConfig({
   plugins: [
     react(),
     // PWA disabled due to workbox-build compatibility issue with Node.js
-    // VitePWA({
-    //   registerType: 'autoUpdate',
-    //   includeAssets: ['favicon.ico', 'robots.txt'],
-    //   manifest: {
-    //     name: 'Central de Estudos',
-    //     short_name: 'Central',
-    //     description: 'Gerenciamento de estudos com NotebookLM e Google Drive',
-    //     theme_color: '#A63870',
-    //     background_color: '#FAF3F7',
-    //     display: 'standalone',
-    //     icons: [
-    //       {
-    //         src: `${base}icon-192.png`,
-    //         sizes: '192x192',
-    //         type: 'image/png',
-    //       },
-    //       {
-    //         src: `${base}icon-512.png`,
-    //         sizes: '512x512',
-    //         type: 'image/png',
-    //       },
-    //     ],
-    //   },
-    // }),
   ],
   resolve: {
     alias: {
@@ -44,6 +20,35 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, ''),
+      },
+      '/auth': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true,
+      },
+      '/catalogo': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true,
+      },
+      '/conteudo': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true,
+      },
+      '/disciplinas': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true,
+      },
+      '/jobs': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true,
+      },
+      '/operacoes': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true,
+      },
+      '/integracoes': {
         target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },

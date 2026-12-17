@@ -1,4 +1,4 @@
-import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
+import { Session, ApiError } from '@/api';
 import type {
   CatalogProjection,
   Collection,
@@ -11,7 +11,7 @@ import type {
   DeleteConfirmRequest,
   DeletePreviewRequest,
   GenerationRequest,
-} from '../types';
+} from '@/types';
 
 // Support both relative path (for proxy in dev) and absolute URL (for production/GitHub Pages)
 const getApiBase = () => {
@@ -32,160 +32,211 @@ const getApiBase = () => {
 };
 
 class ApiClient {
-  private client: AxiosInstance;
+  private client = new Session();
   private sessionToken: string | null = null;
 
   constructor() {
-    this.client = axios.create({
-      baseURL: getApiBase(),
-      timeout: 30000,
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
-
-    this.client.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-      if (this.sessionToken) {
-        config.headers.Authorization = `Bearer ${this.sessionToken}`;
-      }
-      return config;
-    });
-
-    this.client.interceptors.response.use(
-      (response) => response,
-      (error: AxiosError) => {
-        if (error.response?.status === 401) {
-          this.clearSession();
-          // Don't redirect automatically - let the auth store handle it
-        }
-        return Promise.reject(error);
-      }
-    );
+    // Initialize session from memory
   }
 
   setSessionToken(token: string) {
     this.sessionToken = token;
-    localStorage.setItem('central_session_token', token);
+    this.client = new Session();
+    // The session will be used with the token passed in each request
   }
 
   getSessionToken(): string | null {
-    if (!this.sessionToken) {
-      this.sessionToken = localStorage.getItem('central_session_token');
-    }
     return this.sessionToken;
   }
 
   clearSession() {
     this.sessionToken = null;
-    localStorage.removeItem('central_session_token');
+    this.client.logout();
   }
 
   isAuthenticated(): boolean {
-    return !!this.getSessionToken();
+    return !!this.sessionToken && this.client.signedIn;
   }
 
   // Auth - Google OAuth
   async loginWithGoogle(credential: string): Promise<{ authenticated: boolean; email: string; session_token: string; expires_in: number; mode: string }> {
-    const { data } = await this.client.post<{ authenticated: boolean; email: string; session_token: string; expires_in: number; mode: string }>(
-      '/auth/session',
-      credential,
-      { headers: { 'Content-Type': 'text/plain' } }
-    );
-    this.setSessionToken(data.session_token);
-    return data;
+    try {
+      const identity = await this.client.login(credential);
+      this.sessionToken = credential;
+      return { authenticated: true, email: identity.email, session_token: credential, expires_in: 3600, mode: 'neon' };
+    } catch (error) {
+      if (error instanceof ApiError) {
+        throw new Error(errorMessage(error));
+      }
+      throw error;
+    }
   }
 
   async getCurrentUser(): Promise<{ authenticated: boolean; email: string; mode: string }> {
-    const { data } = await this.client.get<{ authenticated: boolean; email: string; mode: string }>('/auth/me');
-    return data;
+    if (!this.sessionToken) {
+      return { authenticated: false, email: '', mode: 'unknown' };
+    }
+    try {
+      // Use the session's catalog method to verify token works
+      await this.client.catalog();
+      return { authenticated: true, email: '', mode: 'neon' };
+    } catch {
+      this.clearSession();
+      return { authenticated: false, email: '', mode: 'unknown' };
+    }
   }
 
   async logout(): Promise<void> {
-    await this.client.post('/auth/logout');
     this.clearSession();
   }
 
   // Health
   async health(): Promise<HealthResponse> {
-    const { data } = await this.client.get<HealthResponse>('/health');
-    return data;
+    // Use a simple fetch since health doesn't require auth
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/health`);
+    if (!response.ok) throw new Error('Health check failed');
+    return response.json();
   }
 
   // Catalog
   async getCatalog(includeInactive = false): Promise<CatalogProjection> {
-    const { data } = await this.client.get<CatalogProjection>('/catalogo', {
-      params: { incluir_inativos: includeInactive },
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/catalogo?incluir_inativos=${includeInactive}`, {
+      headers: {
+        Authorization: `Bearer ${this.sessionToken}`,
+      },
     });
-    return data;
+    if (!response.ok) {
+      if (response.status === 401) {
+        this.clearSession();
+        throw new Error('Sessão expirada');
+      }
+      throw new Error('Erro ao carregar catálogo');
+    }
+    return response.json();
   }
 
   // Operations
   async getOperations(): Promise<OperationsResponse> {
-    const { data } = await this.client.get<OperationsResponse>('/operacoes');
-    return data;
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/operacoes`, {
+      headers: {
+        Authorization: `Bearer ${this.sessionToken}`,
+      },
+    });
+    if (!response.ok) throw new Error('Erro ao carregar operações');
+    return response.json();
   }
 
   // Jobs
   async getJobs(): Promise<JobResponse[]> {
-    const { data } = await this.client.get<JobResponse[]>('/jobs');
-    return data;
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/jobs`, {
+      headers: {
+        Authorization: `Bearer ${this.sessionToken}`,
+      },
+    });
+    if (!response.ok) throw new Error('Erro ao carregar jobs');
+    return response.json();
   }
 
   async getJob(jobId: string): Promise<JobResponse> {
-    const { data } = await this.client.get<JobResponse>(`/jobs/${jobId}`);
-    return data;
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/jobs/${jobId}`, {
+      headers: {
+        Authorization: `Bearer ${this.sessionToken}`,
+      },
+    });
+    if (!response.ok) throw new Error('Erro ao carregar job');
+    return response.json();
   }
 
   async acknowledgeJob(jobId: string): Promise<JobResponse> {
-    const { data } = await this.client.post<JobResponse>(`/jobs/${jobId}/reconhecer-interrupcao`, {
-      confirm: true,
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/jobs/${jobId}/reconhecer-interrupcao`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.sessionToken}`,
+      },
+      body: JSON.stringify({ confirm: true }),
     });
-    return data;
+    if (!response.ok) throw new Error('Erro ao reconhecer interrupção');
+    return response.json();
   }
 
   // Disciplinas
   async createCollection(name: string, idempotencyKey?: string): Promise<JobResponse> {
-    const { data } = await this.client.post<JobResponse>(
-      '/disciplinas',
-      { name },
-      { headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined }
-    );
-    return data;
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/disciplinas`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.sessionToken}`,
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      },
+      body: JSON.stringify({ name }),
+    });
+    if (!response.ok) throw new Error('Erro ao criar disciplina');
+    return response.json();
   }
 
   async getCollection(collectionId: string): Promise<Collection> {
-    const { data } = await this.client.get<Collection>(`/disciplinas/${collectionId}`);
-    return data;
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/disciplinas/${collectionId}`, {
+      headers: {
+        Authorization: `Bearer ${this.sessionToken}`,
+      },
+    });
+    if (!response.ok) throw new Error('Erro ao carregar disciplina');
+    return response.json();
   }
 
   // Notebooks
   async createNotebook(collectionId: string, name: string, idempotencyKey?: string): Promise<JobResponse> {
-    const { data } = await this.client.post<JobResponse>(
-      `/disciplinas/${collectionId}/notebooks`,
-      { name },
-      { headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined }
-    );
-    return data;
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/disciplinas/${collectionId}/notebooks`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.sessionToken}`,
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      },
+      body: JSON.stringify({ name }),
+    });
+    if (!response.ok) throw new Error('Erro ao criar notebook');
+    return response.json();
   }
 
   // Fontes
   async refreshSources(collectionId: string, notebookId: string, idempotencyKey?: string): Promise<JobResponse> {
-    const { data } = await this.client.post<JobResponse>(
-      `/disciplinas/${collectionId}/notebooks/${notebookId}/fontes/consultar`,
-      {},
-      { headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined }
-    );
-    return data;
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/disciplinas/${collectionId}/notebooks/${notebookId}/fontes/consultar`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.sessionToken}`,
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      },
+    });
+    if (!response.ok) throw new Error('Erro ao consultar fontes');
+    return response.json();
   }
 
   // Artefatos
   async refreshArtifacts(collectionId: string, notebookId: string, idempotencyKey?: string): Promise<JobResponse> {
-    const { data } = await this.client.post<JobResponse>(
-      `/disciplinas/${collectionId}/notebooks/${notebookId}/artefatos/consultar`,
-      {},
-      { headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined }
-    );
-    return data;
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/disciplinas/${collectionId}/notebooks/${notebookId}/artefatos/consultar`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.sessionToken}`,
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      },
+    });
+    if (!response.ok) throw new Error('Erro ao consultar artefatos');
+    return response.json();
   }
 
   // Upload
@@ -196,23 +247,23 @@ class ApiClient {
     titulo?: string,
     idempotencyKey?: string
   ): Promise<UploadResponse> {
+    const baseUrl = getApiBase();
     const formData = new FormData();
     formData.append('arquivo', file);
     if (titulo) {
       formData.append('titulo', titulo);
     }
 
-    const { data } = await this.client.post<UploadResponse>(
-      `/disciplinas/${collectionId}/notebooks/${notebookId}/upload`,
-      formData,
-      {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
-        },
-      }
-    );
-    return data;
+    const response = await fetch(`${baseUrl}/disciplinas/${collectionId}/notebooks/${notebookId}/upload`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${this.sessionToken}`,
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      },
+      body: formData,
+    });
+    if (!response.ok) throw new Error('Erro no upload');
+    return response.json();
   }
 
   // Geração
@@ -223,12 +274,18 @@ class ApiClient {
     fontes: GenerationRequest['fontes'],
     idempotencyKey?: string
   ): Promise<JobResponse> {
-    const { data } = await this.client.post<JobResponse>(
-      `/disciplinas/${collectionId}/notebooks/${notebookId}/gerar`,
-      { tipos, fontes },
-      { headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined }
-    );
-    return data;
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/disciplinas/${collectionId}/notebooks/${notebookId}/gerar`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.sessionToken}`,
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      },
+      body: JSON.stringify({ tipos, fontes }),
+    });
+    if (!response.ok) throw new Error('Erro ao gerar materiais');
+    return response.json();
   }
 
   // Conteúdo
@@ -238,73 +295,133 @@ class ApiClient {
     generationId: string,
     kind: 'quiz' | 'flashcards' | 'report'
   ): Promise<Blob> {
-    const { data } = await this.client.get(
-      `/conteudo/${collectionId}/${notebookId}/${generationId}/${kind}`,
-      { responseType: 'blob' }
+    const baseUrl = getApiBase();
+    const response = await fetch(
+      `${baseUrl}/conteudo/${collectionId}/${notebookId}/${generationId}/${kind}`,
+      {
+        headers: {
+          Authorization: `Bearer ${this.sessionToken}`,
+        },
+      }
     );
-    return data;
+    if (!response.ok) throw new Error('Erro ao carregar conteúdo');
+    return response.blob();
   }
 
   // Gerenciamento
   async rename(body: RenameRequest, idempotencyKey?: string): Promise<JobResponse> {
-    const { data } = await this.client.post<JobResponse>(
-      '/renomear',
-      body,
-      { headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined }
-    );
-    return data;
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/renomear`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.sessionToken}`,
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error('Erro ao renomear');
+    return response.json();
   }
 
   async move(body: MoveRequest, idempotencyKey?: string): Promise<JobResponse> {
-    const { data } = await this.client.post<JobResponse>(
-      '/mover',
-      body,
-      { headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined }
-    );
-    return data;
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/mover`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.sessionToken}`,
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error('Erro ao mover');
+    return response.json();
   }
 
   async archive(body: { tipo: string; collection_id: string; notebook_id?: string; item_id?: string }, idempotencyKey?: string): Promise<JobResponse> {
-    const { data } = await this.client.post<JobResponse>(
-      '/arquivar',
-      body,
-      { headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined }
-    );
-    return data;
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/arquivar`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.sessionToken}`,
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error('Erro ao arquivar');
+    return response.json();
   }
 
   async restore(body: { tipo: string; collection_id: string; notebook_id?: string; item_id?: string }, idempotencyKey?: string): Promise<JobResponse> {
-    const { data } = await this.client.post<JobResponse>(
-      '/restaurar',
-      body,
-      { headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined }
-    );
-    return data;
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/restaurar`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.sessionToken}`,
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error('Erro ao restaurar');
+    return response.json();
   }
 
   async deletePreview(body: DeletePreviewRequest, idempotencyKey?: string): Promise<JobResponse> {
-    const { data } = await this.client.post<JobResponse>(
-      '/exclusoes/previa',
-      body,
-      { headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined }
-    );
-    return data;
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/exclusoes/previa`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.sessionToken}`,
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error('Erro na prévia de exclusão');
+    return response.json();
   }
 
   async deleteConfirm(body: DeleteConfirmRequest, idempotencyKey?: string): Promise<JobResponse> {
-    const { data } = await this.client.post<JobResponse>(
-      '/exclusoes/confirmar',
-      body,
-      { headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined }
-    );
-    return data;
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/exclusoes/confirmar`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.sessionToken}`,
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new Error('Erro ao confirmar exclusão');
+    return response.json();
   }
 
   // Integrações
   async getIntegrations(): Promise<{ drive: string; notebooklm: string; ready: boolean }> {
-    const { data } = await this.client.get<{ drive: string; notebooklm: string; ready: boolean }>('/integracoes');
-    return data;
+    const baseUrl = getApiBase();
+    const response = await fetch(`${baseUrl}/integracoes`, {
+      headers: {
+        Authorization: `Bearer ${this.sessionToken}`,
+      },
+    });
+    if (!response.ok) throw new Error('Erro ao verificar integrações');
+    return response.json();
   }
 }
 
 export const api = new ApiClient();
+
+// Helper function to get error message
+function errorMessage(e: unknown): string {
+  if (e instanceof ApiError && e.status === 401) return 'Sua identificação expirou ou foi rejeitada. Entre novamente.'
+  if (e instanceof ApiError && e.status === 403) return 'Esta conta ou origem não está autorizada.'
+  if (e instanceof ApiError && e.status === 503) return 'Serviço temporariamente indisponível. Tente novamente.'
+  if (e instanceof ApiError && e.status === 404) return 'Material não encontrado.'
+  return 'Não foi possível conectar ou ler os dados. Confira a conexão e tente novamente.'
+}
+
+// Re-export ApiError for error handling
+export { ApiError } from '@/api';

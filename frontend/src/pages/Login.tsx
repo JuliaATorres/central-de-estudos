@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, Loader2 } from 'lucide-react';
 import { useStore } from '@/store';
-import { api } from '@/utils/api';
+import { Session } from '@/api';
+import { loadGoogle, renderGoogle, disableAutoSelect } from '@/google';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 
@@ -14,6 +15,7 @@ export function LoginPage() {
   const [googleLoaded, setGoogleLoaded] = useState(false);
   const [googleError, setGoogleError] = useState(false);
   const googleButtonRef = useRef<HTMLDivElement>(null);
+  const session = useRef(new Session());
 
   useEffect(() => {
     // Load Google Identity Services
@@ -38,7 +40,7 @@ export function LoginPage() {
 
     try {
       window.google.accounts.id.initialize({
-        client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID || 'your-client-id.apps.googleusercontent.com',
+        client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID || '762156893514-1qkphqrnk6ia3o6q4lf8ea89fglc59ub.apps.googleusercontent.com',
         callback: handleGoogleCredential,
         auto_select: false,
         cancel_on_tap_outside: true,
@@ -66,9 +68,9 @@ export function LoginPage() {
     setLoading(true);
 
     try {
-      const result = await api.loginWithGoogle(response.credential);
-      if (result.authenticated) {
-        setUser({ email: result.email });
+      const identity = await session.current.login(response.credential);
+      if (identity.authenticated) {
+        setUser({ email: identity.email });
         navigate('/');
       } else {
         setError('Falha na autenticação. Tente novamente.');

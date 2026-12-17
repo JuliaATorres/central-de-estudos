@@ -1,6 +1,7 @@
 import {isCatalog, type Material} from './catalog.ts'
 export const CLIENT_ID = '762156893514-1qkphqrnk6ia3o6q4lf8ea89fglc59ub.apps.googleusercontent.com'
-const API = 'https://central-estudos-preview.onrender.com'
+const DEFAULT_API = 'https://central-estudos-preview.onrender.com'
+const API = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || DEFAULT_API
 type Identity = {authenticated: true; email: string; subject: string}
 export class ApiError extends Error {readonly status?:number;constructor(message:string,status?:number){super(message);this.status=status}}
 export function errorMessage(e:unknown) {
@@ -14,12 +15,13 @@ export class Session {
   #token:string|null=null
   #epoch=0
   #fetch: typeof fetch
-  constructor(fetcher=globalThis.fetch.bind(globalThis)){this.#fetch=fetcher}
+  #api: string
+  constructor(fetcher=globalThis.fetch.bind(globalThis), apiBase?: string){this.#fetch=fetcher; this.#api=apiBase || API}
   get signedIn(){return this.#token!==null}
   logout(){this.#epoch++;this.#token=null}
   async #request(path:string,credential:string,signal?:AbortSignal) {
     const fetcher=this.#fetch
-    const r=await fetcher(API+path,{method:'GET',headers:{Authorization:'Bearer '+credential},credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal})
+    const r=await fetcher(this.#api+path,{method:'GET',headers:{Authorization:'Bearer '+credential},credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal})
     if(!r.ok) throw new ApiError('Falha na API',r.status)
     return r
   }
