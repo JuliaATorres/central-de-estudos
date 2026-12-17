@@ -1,3 +1,5 @@
+import {useWorkspace} from '../remote/useWorkspace';
+import type {WorkspacePage,WorkspaceStatus} from '../remote/workspace';
 import {mergeHistory,recordsOf,type HistoryStatus,type HistoryRecord} from '../remote/history';
 import type {LabSession} from '../remote/api';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -123,6 +125,9 @@ interface StudyContextValue {
   remote: boolean;
   historyStatus: HistoryStatus;
   retryHistory: () => void;
+  workspaceStatus: WorkspaceStatus;
+  retryWorkspace: () => void;
+  reloadWorkspace: () => Promise<void>;
   activeRoute: NavRoute;
   setActiveRoute: (route: NavRoute) => void;
   searchQuery: string;
@@ -244,9 +249,12 @@ interface StudyContextValue {
 
 const StudyContext = createContext<StudyContextValue | null>(null);
 
-export function StudyProvider({ children, remoteState, historyClient }: { children: React.ReactNode; remoteState?: StudyAppState; historyClient?: LabSession }) {
+export function StudyProvider({ children, remoteState, historyClient, workspaceClient, workspacePage }: { children: React.ReactNode; remoteState?: StudyAppState; historyClient?: LabSession; workspaceClient?:LabSession; workspacePage?:WorkspacePage }) {
   const remote = Boolean(remoteState);
   const [state, setState] = useState<StudyAppState>(() => remoteState ?? studyRepository.load());
+  // Initial revision belongs to this login; catalog refresh must not replace unsaved workspace.
+  const initialWorkspace=useRef(workspacePage);
+  const {workspaceStatus,retryWorkspace,reloadWorkspace}=useWorkspace(state,setState,workspaceClient,initialWorkspace.current);
   const [historyStatus,setHistoryStatus]=useState<HistoryStatus>(historyClient?'saved':'unavailable');
   const [retryVersion,setRetryVersion]=useState(0);
   const savedIds=useRef(new Set((remoteState?.sessions||[]).map(s=>s.id)));
@@ -259,8 +267,10 @@ export function StudyProvider({ children, remoteState, historyClient }: { childr
   const [activeMaterial, setActiveMaterial] = useState<StudyMaterial | null>(null);
   const [focusMode, setFocusMode] = useState(false);
   const [calendarConfig, setCalendarConfig] = useState<CalendarIntegrationConfig>(() =>
-    remote ? DEFAULT_GOOGLE_CALENDAR_CONFIG : googleCalendarService.getConfig()
+    remote ? {...DEFAULT_GOOGLE_CALENDAR_CONFIG, defaultReminderMinutes:state.preferences.defaultReminderMinutes,mobilePushNotifications:state.preferences.notificationsEnabled} : googleCalendarService.getConfig()
   );
+
+  useEffect(()=>{if(remote)setCalendarConfig(prev=>({...prev,defaultReminderMinutes:state.preferences.defaultReminderMinutes,mobilePushNotifications:state.preferences.notificationsEnabled}))},[remote,state.preferences.defaultReminderMinutes,state.preferences.notificationsEnabled]);
 
   const setSelectedSubjectId = useCallback((id: string | null) => {
     setSelectedSubjectIdState(id);
@@ -825,7 +835,7 @@ export function StudyProvider({ children, remoteState, historyClient }: { childr
       const endTime = payload.allDay ? '23:59' : payload.endTime || startTime;
 
       const newTask: StudyTask = {
-        id: `tsk-${Date.now()}`,
+        id: `tsk-${crypto.randomUUID()}`,
         subjectId: payload.subjectId,
         subjectCode: subject?.code ?? (category === 'Compromisso pessoal' ? 'Pessoal' : 'Geral'),
         title: payload.title,
@@ -1073,7 +1083,7 @@ export function StudyProvider({ children, remoteState, historyClient }: { childr
     return {
       state,
       remote,
-      historyStatus,
+      historyStatus, workspaceStatus,retryWorkspace,reloadWorkspace,
       retryHistory,
       activeRoute,
       setActiveRoute,
@@ -1129,7 +1139,7 @@ export function StudyProvider({ children, remoteState, historyClient }: { childr
   }, [
     state,
     remote,
-    historyStatus,
+    historyStatus, workspaceStatus,retryWorkspace,reloadWorkspace,
     retryHistory,
     activeRoute,
     setActiveRoute,

@@ -1,3 +1,4 @@
+import {validWorkspacePage,type Workspace} from './workspace';
 import {validHistoryRecord,type HistoryPage,type HistoryRecord} from './history';
 import { isCatalog, type Material } from './catalog.ts'
 export const CLIENT_ID = '762156893514-1qkphqrnk6ia3o6q4lf8ea89fglc59ub.apps.googleusercontent.com'
@@ -66,6 +67,16 @@ export class LabSession {
   async saveHistory(record:HistoryRecord) {
     const res=await this.#protected('/estudo/historico',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':record.session.id},body:JSON.stringify(record)});
     if(res?.saved!==true||res.id!==record.session.id)throw new ApiError('Gravação não confirmada');
+  }
+  async workspace() {
+    const v=await this.#protected('/estudo/espaco');
+    if(!validWorkspacePage(v))throw new ApiError('Espaço de trabalho inválido');
+    return v;
+  }
+  async saveWorkspace(revision:number,workspace:Workspace) {
+    const v=await this.#protected('/estudo/espaco',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':'workspace-'+revision},body:JSON.stringify({revision,workspace})});
+    if(v?.revision!==revision+1)throw new ApiError('Gravação não confirmada');
+    return v.revision as number;
   }
   async job(id: string) { if (!/^[a-fA-F0-9-]{36}$/.test(id)) throw new Error('Job inválido'); return this.#protected('/jobs/' + id) as Promise<Job> }
 }

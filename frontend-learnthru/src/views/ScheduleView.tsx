@@ -269,7 +269,7 @@ export function ScheduleView() {
   };
 
   const handleAddReminderConfig = () => {
-    setFormReminders((prev) => [
+    setFormReminders((prev) => prev.length>=5?prev:[
       ...prev,
       {
         id: `rem-cfg-${Date.now()}-${prev.length}`,
@@ -1117,6 +1117,7 @@ export function ScheduleView() {
               <button
                 type="button"
                 onClick={handleAddReminderConfig}
+                disabled={formReminders.length>=5}
                 className="text-[12px] font-bold text-[#3B599A] hover:underline cursor-pointer"
               >
                 + Adicionar lembrete

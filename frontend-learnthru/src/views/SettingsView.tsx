@@ -91,7 +91,7 @@ async function readAndResizeProfileAvatar(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 
-  return await new Promise<string>((resolve) => {
+  return await new Promise<string>((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
       const size = 320;
@@ -100,7 +100,7 @@ async function readAndResizeProfileAvatar(file: File): Promise<string> {
       canvas.height = size;
       const ctx = canvas.getContext('2d');
       if (!ctx) {
-        resolve(dataUrl);
+        reject(new Error('Não foi possível preparar a imagem.'));
         return;
       }
       const minSide = Math.min(img.width, img.height);
@@ -109,7 +109,7 @@ async function readAndResizeProfileAvatar(file: File): Promise<string> {
       ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
       resolve(canvas.toDataURL('image/jpeg', 0.85));
     };
-    img.onerror = () => resolve(dataUrl);
+    img.onerror = () => reject(new Error('Imagem inválida.'));
     img.src = dataUrl;
   });
 }
@@ -173,6 +173,8 @@ export function SettingsView({remoteData}: {remoteData?: RemoteData} = {}) {
     setInstitution(state.profile.institution ?? '');
     setAvatar(state.profile.avatar);
   }, [state.profile]);
+
+  useEffect(()=>{setLanguage(prefs.language);setTimezone(prefs.timezone);setNotificationsEnabled(prefs.notificationsEnabled);setUpcomingExamsAlerts(prefs.upcomingExamsAlerts);setDefaultReminderMinutes(prefs.defaultReminderMinutes);setStudyTextSize(prefs.studyTextSize);setDefaultAgendaView(prefs.defaultAgendaView)},[prefs]);
 
   useEffect(() => {
     setAvatarFailed(false);
@@ -262,7 +264,7 @@ export function SettingsView({remoteData}: {remoteData?: RemoteData} = {}) {
       institution: institution.trim(),
       avatar,
     });
-    showBanner('Perfil pessoal salvo localmente.', 'success');
+    showBanner(remote?'Perfil atualizado. Confira a confirmação de sincronização no topo.':'Perfil pessoal salvo localmente.', 'success');
   };
 
   const handleSavePreferences = (e: React.FormEvent) => {
@@ -276,7 +278,7 @@ export function SettingsView({remoteData}: {remoteData?: RemoteData} = {}) {
       studyTextSize,
       defaultAgendaView,
     });
-    showBanner('Preferências de estudo e interface atualizadas.', 'success');
+    showBanner(remote?'Preferências atualizadas. Confira a confirmação de sincronização no topo.':'Preferências de estudo e interface atualizadas.', 'success');
   };
 
   // --- Cálculos reais para Armazenamento e Prévia de Impacto ---
@@ -364,7 +366,7 @@ export function SettingsView({remoteData}: {remoteData?: RemoteData} = {}) {
 
   const handleConfirmVisualStageDestructiveAction = () => {
     if (!explicitConfirmChecked || !destructiveAction) return;
-    if (destructiveAction === 'sign_out' && remoteData) {remoteData.logout(); return;}
+    if (destructiveAction === 'sign_out' && remoteData) {if(window.confirm('Sair? Alterações ainda não confirmadas pelo servidor poderão ser perdidas.'))remoteData.logout(); return;}
     const labels: Record<DestructiveActionKind, string> = {
       clear_demo:
         'Etapa visual: a limpeza de dados demonstrativos foi simulada após confirmação explícita, sem alterar seus registros locais.',

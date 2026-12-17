@@ -22,7 +22,7 @@ import { formatDateDots } from './utils/date';
 function AppShell({remoteData}: {remoteData?: RemoteData}) {
   const {
     state,
-    selectedSubjectId, selectedTopicId, historyStatus, retryHistory,
+    selectedSubjectId, selectedTopicId, historyStatus, retryHistory, workspaceStatus,retryWorkspace,reloadWorkspace,
     activeRoute,
     activeMaterial,
     setActiveMaterial,
@@ -70,10 +70,13 @@ function AppShell({remoteData}: {remoteData?: RemoteData}) {
             <TopBar />
             <GlobalSearchResults />
             {remoteData && <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-white p-3 text-xs text-[#526074]">
-              <span>Homologação Learnthru. Catálogo real conectado. Agenda e preferências ainda são temporárias. Operações de gerenciamento afetam o catálogo real.</span>
+              <span>Homologação Learnthru. Catálogo real conectado. Operações de gerenciamento afetam o catálogo real.</span>
               <span role="status" className={historyStatus==='error'?'text-[#A52F48]':''}>{historyStatus==='saved'?'Histórico sincronizado':historyStatus==='pending'?'Salvando histórico…':historyStatus==='error'?'Histórico não confirmado pelo servidor.':'Histórico apenas nesta sessão.'}</span>
               {historyStatus==='error'&&<button type="button" className="lt-btn lt-btn--subtle" onClick={retryHistory}>Repetir gravação</button>}
-              <button type="button" className="lt-btn lt-btn--subtle" onClick={()=>{if((historyStatus==='pending'||historyStatus==='error')&&!window.confirm('Registros não confirmados podem ser perdidos. Sair?'))return;remoteData.logout()}}>Sair</button>
+              <span role="status" className={workspaceStatus==='error'||workspaceStatus==='conflict'?'text-[#A52F48]':''}>{workspaceStatus==='saved'?'Agenda e preferências sincronizadas':workspaceStatus==='pending'?'Salvando agenda e preferências…':workspaceStatus==='conflict'?'Alteração em outro dispositivo; mudanças locais não enviadas.':workspaceStatus==='error'?'Agenda e preferências não confirmadas pelo servidor.':'Agenda e preferências apenas nesta sessão.'}</span>
+              {workspaceStatus==='error'&&<button type="button" className="lt-btn lt-btn--subtle" onClick={retryWorkspace}>Repetir gravação da agenda</button>}
+              {workspaceStatus==='conflict'&&<button type="button" className="lt-btn lt-btn--subtle" onClick={()=>{if(window.confirm('Carregar versão remota e descartar mudanças de agenda/perfil/preferências não salvas deste dispositivo?'))void reloadWorkspace()}}>Carregar versão remota</button>}
+              <button type="button" className="lt-btn lt-btn--subtle" onClick={()=>{if((historyStatus==='pending'||historyStatus==='error'||workspaceStatus==='pending'||workspaceStatus==='error'||workspaceStatus==='conflict')&&!window.confirm('Registros não confirmados podem ser perdidos. Sair?'))return;remoteData.logout()}}>Sair</button>
               {remoteData.warnings.length>0&&<p role="status" className="w-full text-[#A52F48]">{remoteData.warnings.length} material(is) não puderam ser lidos e não serão substituídos por exemplos.</p>}
             </div>}
             <Suspense fallback={<p role="status">Carregando…</p>}>{renderView()}</Suspense>
@@ -148,7 +151,7 @@ function AppShell({remoteData}: {remoteData?: RemoteData}) {
 }
 
 export default function App() {
-  if (realMode) return <RemoteGate>{data=><StudyProvider remoteState={data.state} historyClient={data.historyAvailable?data.session:undefined}><AppShell remoteData={data}/></StudyProvider>}</RemoteGate>;
+  if (realMode) return <RemoteGate>{data=><StudyProvider remoteState={data.state} historyClient={data.historyAvailable?data.session:undefined} workspaceClient={data.workspacePage?data.session:undefined} workspacePage={data.workspacePage}><AppShell remoteData={data}/></StudyProvider>}</RemoteGate>;
   return (
     <StudyProvider>
       <AppShell />

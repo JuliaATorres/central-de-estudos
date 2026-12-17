@@ -45,7 +45,7 @@ async function readAndResizeAvatar(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 
-  return await new Promise<string>((resolve) => {
+  return await new Promise<string>((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
       const size = 320;
@@ -54,7 +54,7 @@ async function readAndResizeAvatar(file: File): Promise<string> {
       canvas.height = size;
       const ctx = canvas.getContext('2d');
       if (!ctx) {
-        resolve(dataUrl);
+        reject(new Error('Não foi possível preparar a imagem.'));
         return;
       }
       const minSide = Math.min(img.width, img.height);
@@ -63,7 +63,7 @@ async function readAndResizeAvatar(file: File): Promise<string> {
       ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
       resolve(canvas.toDataURL('image/jpeg', 0.85));
     };
-    img.onerror = () => resolve(dataUrl);
+    img.onerror = () => reject(new Error('Imagem inválida.'));
     img.src = dataUrl;
   });
 }

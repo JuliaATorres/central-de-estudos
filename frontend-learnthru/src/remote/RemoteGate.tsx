@@ -1,3 +1,4 @@
+import {applyWorkspace,type WorkspacePage} from './workspace';
 import {useCallback, useEffect, useRef, useState, type ReactNode} from 'react';
 import {LabSession, session, errorMessage} from './api';
 import {loadGoogle,renderGoogle,disableAutoSelect} from './google';
@@ -7,14 +8,14 @@ import type {Catalog} from './catalog';
 import type {StudyAppState} from '../types/study';
 
 export type RemoteData = {
-  session:LabSession; catalog:Catalog; state:StudyAppState; warnings:string[]; historyAvailable:boolean;
+  session:LabSession; catalog:Catalog; state:StudyAppState; warnings:string[]; historyAvailable:boolean; workspacePage?:WorkspacePage;
   refresh:()=>Promise<void>; logout:()=>void;
 };
 export function RemoteGate({children}:{children:(data:RemoteData)=>ReactNode}) {
   const googleButton=useRef<HTMLDivElement>(null);
   const epoch=useRef(0);
   const [account,setAccount]=useState('');
-  const [data,setData]=useState<{catalog:Catalog;state:StudyAppState;warnings:string[];historyAvailable:boolean}|null>(null);
+  const [data,setData]=useState<{catalog:Catalog;state:StudyAppState;warnings:string[];historyAvailable:boolean;workspacePage?:WorkspacePage}|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const logout=useCallback(()=>{
@@ -26,8 +27,11 @@ export function RemoteGate({children}:{children:(data:RemoteData)=>ReactNode}) {
     let historyAvailable=false;
     try {const rows=await session.history(); Object.assign(result.state,mergeHistory([],rows));historyAvailable=true;}
     catch { /* Old backend: no history features declared; do not claim persistence. */ }
+    let workspacePage:WorkspacePage|undefined;
+    try {workspacePage=await session.workspace();result.state=applyWorkspace(result.state,workspacePage.workspace);}
+    catch { /* Older backend or unavailable workspace; never claim remote persistence. */ }
     if(version!==epoch.current||!session.signedIn)throw new Error('Sessão encerrada');
-    setData({catalog,...result,historyAvailable});
+    setData({catalog,...result,historyAvailable,workspacePage});
   },[]);
   const refresh=useCallback(async()=>{
     const version=epoch.current;
