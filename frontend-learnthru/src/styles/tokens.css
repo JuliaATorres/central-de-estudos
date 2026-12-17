@@ -1,0 +1,95 @@
+:root {
+  /* Paleta amostrada do Design System */
+  --blue-700: #3B599A;
+  --blue-500: #7C90BC;
+  --blue-300: #A3B1D5;
+  --blue-button: #7D91C1;
+  --blue-calendar: #9EACC9;
+  --coral-400: #EC98A4;
+  --coral-500: #F08B94;
+  --hero-start: #43629E;
+  --hero-middle: #718DC1;
+  --hero-end: #EC98A4;
+  --surface: #FFFFFF;
+  --workspace: #ECECF0;
+  --canvas: #D6D7DF;
+  --surface-subtle: #F6F5FA;
+  --surface-icon: #D6DDE6;
+  --surface-reminder: #EAF0F5;
+  --border: #D6DDE6;
+
+  /* Semântica e correções de contraste WCAG AA */
+  --text-primary: #344052;
+  --text-secondary: #526074;
+  --text-on-soft: #25354F;
+  --text-on-medium: #17263E;
+  --text-inverse: #FFFFFF;
+  --action: var(--blue-700);
+  --action-hover: #344B7C;
+  --action-pressed: #293F6E;
+  --selected-bg: #E4EAF5;
+  --focus: var(--blue-700);
+  --field-border: #697484;
+  --disabled-bg: var(--workspace);
+  --disabled-text: #697484;
+  --status-done: var(--blue-500);
+  --status-pending: var(--coral-500);
+  --error-bg: #FCE8EC;
+  --error-text: #A52F48;
+  --success-bg: #E7F4EC;
+  --success-text: #26734D;
+
+  /* Gradiente do banner com zona esquerda garantindo contraste AA para texto branco */
+  --hero-gradient: linear-gradient(
+    100deg,
+    #3B599A 0%,
+    var(--hero-start) 34%,
+    var(--hero-middle) 66%,
+    var(--hero-end) 100%
+  );
+
+  /* Tipografia */
+  --font-family: 'Nunito Sans', system-ui, -apple-system, sans-serif;
+  --font-xs: 0.75rem;
+  --font-sm: 0.8125rem;
+  --font-base: 0.875rem;
+  --font-md: 1rem;
+  --font-lg: 1.25rem;
+  --font-xl: 1.5rem;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-extrabold: 800;
+  --leading-tight: 1.4;
+  --leading-normal: 1.5;
+  --tracking-normal: 0;
+
+  /* Espaçamento e geometria */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-icon: 12px;
+  --radius-lg: 32px;
+  --radius-pill: 999px;
+  --shadow-card: 0 6px 14px rgba(47, 64, 100, 0.09);
+  --shadow-shell: 0 24px 56px rgba(52, 64, 82, 0.10);
+  --shadow-modal: 0 18px 48px rgba(37, 53, 79, 0.18);
+  --overlay: rgba(37, 53, 79, 0.36);
+  --motion-fast: 150ms;
+  --touch-min: 44px;
+  --shell-max: 1280px;
+  --sidebar-width: 224px;
+  --aside-width: 328px;
+  --content-padding: var(--space-7);
+  --grid-gap: var(--space-5);
+}

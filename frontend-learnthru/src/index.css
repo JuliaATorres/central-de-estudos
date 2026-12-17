@@ -1,0 +1,276 @@
+@import "tailwindcss";
+@import "./styles/tokens.css";
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    font-family: var(--font-family);
+    color: var(--text-primary);
+    background-color: var(--surface);
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    overflow-x: clip;
+    background-color: var(--surface);
+    color: var(--text-primary);
+    font-family: var(--font-family);
+    font-size: var(--font-base);
+    line-height: var(--leading-normal);
+  }
+
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 3px var(--surface);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* Shell principal ocupando 100% da tela (mobile-first) */
+.lt-shell {
+  display: grid;
+  grid-template-areas:
+    "nav"
+    "main"
+    "aside";
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  min-height: 100dvh;
+  margin: 0;
+  background-color: var(--surface);
+}
+
+.lt-nav {
+  grid-area: nav;
+  background-color: var(--surface);
+}
+
+.lt-main {
+  grid-area: main;
+  min-width: 0;
+  background-color: var(--workspace);
+  padding: var(--space-4);
+}
+
+.lt-aside {
+  grid-area: aside;
+  min-width: 0;
+  background-color: var(--surface);
+  padding: var(--space-5);
+}
+
+@media (min-width: 640px) {
+  .lt-main {
+    padding: var(--content-padding);
+  }
+
+  .lt-aside {
+    padding: var(--space-6);
+  }
+}
+
+@media (min-width: 1024px) {
+  .lt-shell {
+    grid-template-columns: 84px minmax(0, 1fr);
+    grid-template-areas:
+      "nav main"
+      "nav aside";
+    width: 100%;
+    min-height: 100dvh;
+    margin: 0;
+  }
+
+  .lt-nav {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100dvh;
+    overflow-y: auto;
+  }
+
+  .lt-main {
+    border-radius: var(--radius-lg) 0 0 0;
+  }
+}
+
+@media (min-width: 1280px) {
+  .lt-shell {
+    width: 100%;
+    min-height: 100dvh;
+    margin: 0;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--aside-width);
+    grid-template-areas: "nav main aside";
+  }
+
+  .lt-main {
+    border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  }
+}
+
+/* Botões do Design System */
+.lt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-6);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: var(--font-base);
+  font-weight: var(--weight-semibold);
+  max-width: 100%;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) cubic-bezier(0.16, 1, 0.3, 1),
+    color var(--motion-fast) cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow var(--motion-fast) cubic-bezier(0.16, 1, 0.3, 1),
+    transform var(--motion-fast) cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (max-width: 480px) {
+  .lt-btn {
+    white-space: normal;
+    text-align: center;
+    padding-inline: var(--space-4);
+  }
+}
+
+.lt-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.lt-btn:disabled {
+  background-color: var(--disabled-bg);
+  color: var(--disabled-text);
+  cursor: not-allowed;
+}
+
+.lt-btn--primary {
+  background-color: var(--action);
+  color: var(--text-inverse);
+}
+
+.lt-btn--primary:hover:not(:disabled) {
+  background-color: var(--action-hover);
+}
+
+.lt-btn--primary:active:not(:disabled) {
+  background-color: var(--action-pressed);
+}
+
+.lt-btn--secondary {
+  background-color: var(--blue-button);
+  color: var(--text-on-medium);
+}
+
+.lt-btn--secondary:hover:not(:disabled) {
+  background-color: var(--blue-300);
+}
+
+.lt-btn--secondary:active:not(:disabled) {
+  background-color: var(--blue-500);
+}
+
+.lt-btn--subtle {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-subtle);
+  color: var(--text-primary);
+  font-size: var(--font-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.lt-btn--subtle:hover:not(:disabled) {
+  background-color: var(--surface-icon);
+}
+
+.lt-btn--icon {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: var(--radius-icon);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+}
+
+.lt-btn--icon:hover:not(:disabled) {
+  background-color: var(--surface-subtle);
+}
+
+/* Cards de matéria */
+.lt-class-card {
+  min-width: 0;
+  min-height: 140px;
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  transition:
+    box-shadow var(--motion-fast) cubic-bezier(0.16, 1, 0.3, 1),
+    transform var(--motion-fast) cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lt-class-card:hover {
+  box-shadow: 0 10px 22px rgba(47, 64, 100, 0.16);
+  transform: translateY(-2px);
+}
+
+.lt-class-card--strong {
+  background-color: var(--blue-700);
+  color: var(--text-inverse);
+}
+
+.lt-class-card--medium {
+  background-color: var(--blue-500);
+  color: var(--text-on-medium);
+}
+
+.lt-class-card--soft {
+  background-color: var(--blue-300);
+  color: var(--text-on-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Authenticated management uses the same visual tokens as the academic workspace. */
+.remote-management .question { background: #fff; border-radius: 12px; padding: 24px; display: grid; gap: 12px; }
+.remote-management h2 { font-size: 16px; font-weight: 700; color: #344052; }
+.remote-management form { display: grid; gap: 12px; }
+.remote-management label { display: grid; gap: 6px; font-size: 13px; }
+.remote-management input:not([type=checkbox]), .remote-management select { min-height: 42px; background: #F6F5FA; border: 1px solid #D6DDE6; border-radius: 8px; padding: 8px 12px; width: 100%; }
+.remote-management fieldset { border: 1px solid #D6DDE6; padding: 12px; border-radius: 8px; display: grid; gap: 8px; }
+.remote-management fieldset label { display: flex; align-items: center; }
+.remote-management .secondary-btn { background: #3B599A; color: white; min-height: 42px; border-radius: 24px; padding: 8px 18px; align-self: start; width: fit-content; }
+.remote-management button:disabled, button:disabled { opacity: .55; cursor: not-allowed; }
+.remote-management [role=alert] { color: #A52F48; }

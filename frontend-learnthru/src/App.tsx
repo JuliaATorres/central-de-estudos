@@ -1,0 +1,154 @@
+import { realMode } from './remote/api';
+import { RemoteGate, type RemoteData } from './remote/RemoteGate';
+import { Management } from './remote/Management';
+import { materialsOf } from './remote/catalog';
+import { CheckCircle2 } from 'lucide-react';
+import { StudyProvider, useStudy } from './context/StudyContext';
+import { Sidebar } from './components/layout/Sidebar';
+import { TopBar } from './components/layout/TopBar';
+import { RightPanel } from './components/layout/RightPanel';
+import { GlobalSearchResults } from './components/layout/GlobalSearchResults';
+import { Modal } from './components/ui/Modal';
+import { DashboardView } from './views/DashboardView';
+import { SubjectsView } from './views/SubjectsView';
+import { StudyView } from './views/StudyView';
+import { ScheduleView } from './views/ScheduleView';
+import { LibraryView } from './views/LibraryView';
+import { PerformanceView } from './views/PerformanceView';
+import { SettingsView } from './views/SettingsView';
+import { formatDateDots } from './utils/date';
+
+function AppShell({remoteData}: {remoteData?: RemoteData}) {
+  const {
+    state,
+    selectedSubjectId, selectedTopicId,
+    activeRoute,
+    activeMaterial,
+    setActiveMaterial,
+    toggleMaterialCompleted,
+    focusMode,
+  } = useStudy();
+
+  const isConcentrationMode = focusMode && (activeRoute === 'study' || activeRoute === 'library');
+
+  const renderView = () => {
+    switch (activeRoute) {
+      case 'subjects':
+        return <SubjectsView />;
+      case 'study':
+        return <StudyView />;
+      case 'agenda':
+        return <ScheduleView />;
+      case 'library':
+        return <LibraryView />;
+      case 'performance':
+        return <PerformanceView />;
+      case 'settings':
+        return <SettingsView remoteData={remoteData} />;
+      case 'dashboard':
+      default:
+        return <DashboardView />;
+    }
+  };
+
+  const activeMaterialSubject = activeMaterial
+    ? state.subjects.find((s) => s.id === activeMaterial.subjectId)
+    : null;
+
+  return (
+    <div className="min-h-dvh w-full">
+      {isConcentrationMode ? (
+        <main className="min-h-dvh w-full bg-[#ECECF0] px-4 py-6 sm:px-8 sm:py-8">
+          <div className="max-w-[960px] mx-auto">{renderView()}</div>
+        </main>
+      ) : (
+        <div className="lt-shell">
+          <Sidebar />
+
+          <main className="lt-main">
+            <TopBar />
+            <GlobalSearchResults />
+            {remoteData && <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg bg-white p-3 text-xs text-[#526074]">
+              <span>Catálogo real conectado. Agenda, preferências e desempenho desta versão ficam apenas nesta sessão.</span>
+              <button type="button" className="lt-btn lt-btn--subtle" onClick={remoteData.logout}>Sair</button>
+              {remoteData.warnings.length>0&&<p role="status" className="w-full text-[#A52F48]">{remoteData.warnings.length} material(is) não puderam ser lidos e não serão substituídos por exemplos.</p>}
+            </div>}
+            {renderView()}
+            {remoteData && <div className="remote-management mt-6" hidden={activeRoute !== 'subjects'}>
+              <Management session={remoteData.session} collections={remoteData.catalog.collections}
+                collection={remoteData.catalog.collections.find(c=>c.id===selectedSubjectId)??null}
+                notebook={remoteData.catalog.collections.find(c=>c.id===selectedSubjectId)?.notebooks.find(n=>n.id===selectedTopicId)??null}
+                materials={materialsOf(remoteData.catalog.collections)} refresh={remoteData.refresh} />
+            </div>}
+          </main>
+
+          <RightPanel />
+        </div>
+      )}
+
+      {/* Modal de anotações de material complementar */}
+      <Modal
+        open={Boolean(activeMaterial)}
+        onClose={() => setActiveMaterial(null)}
+        title={activeMaterial?.title ?? 'Material de Estudo'}
+        footer={
+          activeMaterial && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  toggleMaterialCompleted(activeMaterial.id);
+                  setActiveMaterial({
+                    ...activeMaterial,
+                    completed: !activeMaterial.completed,
+                  });
+                }}
+                className="lt-btn lt-btn--secondary !min-h-[40px] !px-5 text-[13px]"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>{activeMaterial.completed ? 'Marcar como não lido' : 'Concluir leitura'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveMaterial(null)}
+                className="lt-btn lt-btn--primary !min-h-[40px] !px-5 text-[13px]"
+              >
+                Fechar
+              </button>
+            </>
+          )
+        }
+      >
+        {activeMaterial && (
+          <div className="space-y-4">
+            <div className="text-[12.5px] font-semibold text-[#526074]">
+              {activeMaterialSubject?.name ?? 'Estudos'} · {activeMaterial.type} ·{' '}
+              {activeMaterial.durationOrSize} · Atualizado em {formatDateDots(activeMaterial.updatedAt)}
+            </div>
+            <p className="text-[14px] text-[#344052] leading-6">{activeMaterial.description}</p>
+            {activeMaterial.type === 'Vídeo' && (
+              <div className="rounded-[10px] bg-[#EAF0F5] p-3.5 text-[12.5px] text-[#25354F] leading-5">
+                Formato complementar sem player de vídeo integrado nesta versão local.
+              </div>
+            )}
+            <div className="rounded-[10px] bg-[#F6F5FA] p-4 border border-[#D6DDE6]/70">
+              <p className="text-[12px] font-bold text-[#3B599A] mb-1.5">Anotações pessoais</p>
+              <p className="text-[13.5px] text-[#344052] leading-6 whitespace-pre-line">
+                {activeMaterial.contentSnippet}
+              </p>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
+
+export default function App() {
+  if (realMode) return <RemoteGate>{data=><StudyProvider remoteState={data.state}><AppShell remoteData={data}/></StudyProvider>}</RemoteGate>;
+  return (
+    <StudyProvider>
+      <AppShell />
+    </StudyProvider>
+  );
+}
