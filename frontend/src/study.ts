@@ -1,61 +1,114 @@
-export type Option = { text: string; isCorrect: boolean; rationale: string }
-export type QuizQuestion = { question: string; answerOptions: Option[] }
-export type Flashcard = { front: string; back: string }
-type Obj = Record<string, unknown>
-const obj = (v: unknown): Obj | null => v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Obj : null
-const clean = (v: unknown) => typeof v === 'string' ? v.trim() : ''
-// Reject the entire interactive quiz if any answer key is incomplete. Never invent a correct answer.
+/** Study mode utilities - Quiz and Flashcards */
+
+export interface QuizAnswerOption {
+  text: string;
+  isCorrect: boolean;
+  rationale?: string;
+}
+
+export interface QuizQuestion {
+  question: string;
+  answerOptions: QuizAnswerOption[];
+}
+
+export interface Flashcard {
+  front: string;
+  back: string;
+}
+
+function mapQuizQuestion(q: unknown): QuizQuestion | null {
+  const v = q as { question?: unknown; answerOptions?: unknown };
+  if (typeof v?.question !== 'string') return null;
+  if (!Array.isArray(v?.answerOptions)) return null;
+  
+  const options: QuizAnswerOption[] = [];
+  for (const o of v.answerOptions) {
+    const ov = o as { text?: unknown; isCorrect?: unknown; rationale?: unknown };
+    if (typeof ov?.text !== 'string') continue;
+    options.push({
+      text: ov.text,
+      isCorrect: ov?.isCorrect === true,
+      rationale: typeof ov?.rationale === 'string' ? ov.rationale : undefined,
+    });
+  }
+  
+  if (options.length === 0) return null;
+  
+  return { question: v.question, answerOptions: options };
+}
+
 export function parseQuiz(data: unknown): QuizQuestion[] | null {
-  const raw = obj(data)?.questions
-  if (!Array.isArray(raw) || !raw.length) return null
-  const result: QuizQuestion[] = []
-  for (const item of raw) {
-    const q = obj(item)
-    const question = clean(q?.question)
-    if (!question || (q?.type !== undefined && q.type !== 'multiple_choice') || !Array.isArray(q?.answerOptions) || q.answerOptions.length < 2) return null
-    const answerOptions: Option[] = []
-    for (const item of q.answerOptions) {
-      const o = obj(item), text = clean(o?.text)
-      if (!text || typeof o?.isCorrect !== 'boolean') return null
-      answerOptions.push({text, isCorrect: o.isCorrect, rationale: clean(o.rationale)})
-    }
-    if (answerOptions.filter(o => o.isCorrect).length !== 1) return null
-    if (new Set(answerOptions.map(o => o.text)).size !== answerOptions.length) return null
-    result.push({question, answerOptions})
+  if (!data || typeof data !== 'object') return null;
+  const obj = data as { questions?: unknown };
+  if (!Array.isArray(obj.questions)) return null;
+  
+  const result: QuizQuestion[] = [];
+  for (const q of obj.questions) {
+    const mapped = mapQuizQuestion(q);
+    if (mapped) result.push(mapped);
   }
-  return result
+  return result.length > 0 ? result : null;
 }
-function side(data: unknown): string {
-  if (typeof data === 'string') return clean(data)
-  const blocks = obj(data)?.flashcardContentBlock
-  if (!Array.isArray(blocks) || !blocks.length) return ''
-  if (blocks.some(b => !obj(b) || (obj(b)?.type !== undefined && obj(b)?.type !== 'text') || !clean(obj(b)?.content))) return ''
-  return blocks.map(b => clean(obj(b)?.content)).join('\n\n')
-}
+
 export function parseCards(data: unknown): Flashcard[] | null {
-  const raw = obj(data)?.cards
-  if (!Array.isArray(raw) || !raw.length) return null
-  const result = raw.map(c => ({front:side(obj(c)?.front),back:side(obj(c)?.back)}))
-  return result.every(c => c.front && c.back) ? result : null
-}
-export function shuffle<T>(items: readonly T[], random = Math.random): T[] {
-  const result = [...items]
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    ;[result[i], result[j]] = [result[j], result[i]]
+  if (!data || typeof data !== 'object') return null;
+  const obj = data as { cards?: unknown };
+  if (!Array.isArray(obj.cards)) return null;
+  
+  const readContent = (s: unknown): string => {
+    if (typeof s === 'string') return s;
+    if (s && typeof s === 'object' && 'flashcardContentBlock' in s && Array.isArray((s as any).flashcardContentBlock)) {
+      return (s as any).flashcardContentBlock
+        .map((b: any) => typeof b?.content === 'string' ? b.content : '')
+        .filter(Boolean)
+        .join(' ');
+    }
+    return JSON.stringify(s, null, 2);
+  };
+  
+  const result: Flashcard[] = [];
+  for (const c of obj.cards) {
+    const v = c as { front?: unknown; back?: unknown };
+    const front = readContent(v?.front);
+    const back = readContent(v?.back);
+    if (front && back) {
+      result.push({ front, back });
+    }
   }
-  return result
+  return result.length > 0 ? result : null;
 }
-export function makeAttempt(questions: readonly QuizQuestion[], random = Math.random): QuizQuestion[] {
-  return shuffle(questions,random).map(q => ({...q,answerOptions:shuffle(q.answerOptions,random)}))
+
+export function makeAttempt(questions: QuizQuestion[]): QuizQuestion[] {
+  return questions.map(q => ({
+    ...q,
+    answerOptions: [...q.answerOptions].sort(() => Math.random() - 0.5),
+  }));
 }
-export function scoreAttempt(questions: readonly QuizQuestion[], answers: readonly (number | null)[]) {
-  let correct=0, incorrect=0, unanswered=0
-  questions.forEach((q,i)=>{
-    const answer=answers[i]
-    if (answer===null || answer===undefined || !Number.isInteger(answer) || !q.answerOptions[answer]) unanswered++
-    else if (q.answerOptions[answer].isCorrect) correct++
-    else incorrect++
-  })
-  return {correct,incorrect,unanswered,total:questions.length,percentage:questions.length?Math.round(100*correct/questions.length):0}
+
+export function scoreAttempt(questions: QuizQuestion[], answers: (number | null)[]): {
+  correct: number;
+  incorrect: number;
+  total: number;
+  percentage: number;
+} {
+  let correct = 0;
+  let incorrect = 0;
+  
+  questions.forEach((q, i) => {
+    const answer = answers[i];
+    if (answer === null) return;
+    if (q.answerOptions[answer]?.isCorrect) {
+      correct++;
+    } else {
+      incorrect++;
+    }
+  });
+  
+  const total = correct + incorrect;
+  return {
+    correct,
+    incorrect,
+    total,
+    percentage: total > 0 ? Math.round((correct / total) * 100) : 0,
+  };
 }

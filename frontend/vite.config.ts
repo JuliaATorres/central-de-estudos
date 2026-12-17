@@ -1,15 +1,64 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-const lab=process.env.VITE_CLOUD_LAB_URL
-if(lab&&(!/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(lab)))throw new Error('Origem do laboratório inválida')
+import path from 'path'
+
+// GitHub Pages deployment: set base to '/<repo-name>/' when deploying
+const base = process.env.GITHUB_PAGES ? `/${process.env.GITHUB_REPOSITORY?.split('/')[1] || 'central-de-estudos'}/` : '/'
+
 export default defineConfig({
-  plugins: [react(), {
-    name: 'preview-csp', apply: 'build',
-    transformIndexHtml: () => [{
-      tag: 'meta', attrs: {'http-equiv':'Content-Security-Policy',content:`default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/; connect-src https://accounts.google.com/gsi/ https://central-estudos-preview.onrender.com${lab?' '+lab:''}; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'`}, injectTo:'head-prepend',
-    }],
-  }],
-  base: './',
-  server: { host: 'localhost', port: 8000, strictPort: true },
-  preview: { host: 'localhost', port: 8000, strictPort: true },
+  base,
+  plugins: [
+    react(),
+    // PWA disabled due to workbox-build compatibility issue with Node.js
+    // VitePWA({
+    //   registerType: 'autoUpdate',
+    //   includeAssets: ['favicon.ico', 'robots.txt'],
+    //   manifest: {
+    //     name: 'Central de Estudos',
+    //     short_name: 'Central',
+    //     description: 'Gerenciamento de estudos com NotebookLM e Google Drive',
+    //     theme_color: '#A63870',
+    //     background_color: '#FAF3F7',
+    //     display: 'standalone',
+    //     icons: [
+    //       {
+    //         src: `${base}icon-192.png`,
+    //         sizes: '192x192',
+    //         type: 'image/png',
+    //       },
+    //       {
+    //         src: `${base}icon-512.png`,
+    //         sizes: '512x512',
+    //         type: 'image/png',
+    //       },
+    //     ],
+    //   },
+    // }),
+  ],
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, './src'),
+    },
+  },
+  server: {
+    port: 5173,
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true,
+      },
+    },
+  },
+  build: {
+    outDir: 'dist',
+    sourcemap: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          vendor: ['react', 'react-dom', 'react-router-dom'],
+          ui: ['lucide-react', 'clsx', 'tailwind-merge'],
+        },
+      },
+    },
+  },
 })
