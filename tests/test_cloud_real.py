@@ -1,4 +1,5 @@
-import tempfile,time,unittest
+import tempfile,time,unittest,json,os
+from unittest.mock import patch
 from pathlib import Path
 from fastapi.testclient import TestClient
 from auth_google import GoogleAuthConfig
@@ -30,6 +31,30 @@ class RealTests(unittest.TestCase):
             self.addCleanup(g.temp.cleanup)
             self.assertEqual(g.check(),{'drive':'not_configured','notebooklm':'not_configured','ready':False})
             self.assertFalse(g.can_write())
+    def test_missing_notebooklm_does_not_mask_drive(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ,{},clear=False):
+            root=Path(root)
+            g=CredentialsGate('study@gmail.com','anchor',root)
+            self.addCleanup(g.temp.cleanup)
+            (root/'drive_credentials.json').write_text(json.dumps({'installed':{'client_id':'fake'}}))
+            from drive_estudos import SCOPE
+            (root/'drive_token.json').write_text(json.dumps({'client_id':'fake','scopes':[SCOPE]}))
+            with patch('backend_cloud_real.check_drive') as check:
+                self.assertEqual(g.check(),{'drive':'connected','notebooklm':'not_configured','ready':False})
+                check.assert_called_once()
+            self.assertFalse(g.can_write())
+    def test_missing_drive_does_not_mask_notebooklm(self):
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ,{},clear=False):
+            root=Path(root)
+            g=CredentialsGate('study@gmail.com','anchor',root)
+            self.addCleanup(g.temp.cleanup)
+            (root/'nlm_storage_state.json').write_text(json.dumps({'notebooklm':{'account':{'email':'study@gmail.com'}}}))
+            with patch('backend_cloud_real.subprocess.run') as run:
+                run.return_value.returncode=0
+                run.return_value.stdout=json.dumps({'collections':[{'id':'anchor'}]})
+                self.assertEqual(g.check(),{'drive':'not_configured','notebooklm':'connected','ready':False})
+                run.assert_called_once()
+            self.assertFalse(g.can_write())
     def test_real_read_with_write_guard(self):
         with tempfile.TemporaryDirectory() as root:
             storage=MemoryQueueStorage();storage.state=(1,{'schema_version':3,'collections':[]})
@@ -45,3 +70,4 @@ class RealTests(unittest.TestCase):
                 self.assertFalse(c.get('/integracoes',headers=h).json()['ready'])
                 self.assertEqual(c.post('/disciplinas',headers={**h,'Idempotency-Key':'test'},json={'name':'Test'}).status_code,503)
                 self.assertEqual(len(storage.jobs()),0)
+
